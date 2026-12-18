@@ -1,0 +1,49 @@
+# Roadmap
+
+Deadline: **Tue Dec 22, 2026, 3:00 PM EST.** 
+
+Each phase is specced with `/feature-spec` before it is built. See `mission.md` for the goals and `tech-stack.md` for the stack.
+
+## Phase 1: Setup and data
+
+- [ ] Forge app scaffolded and installed on a dev site; the Jira issue panel shows the ticket's raw links, comments and linked pages
+- [ ] Seed script creates a fictional demo project: about 15 tickets, about 6 Confluence pages, 4 people, 1 goal
+- [ ] Access checked: Teamwork Graph API, Rovo on the dev site, Forge LLMs (enablement and cost)
+
+## Phase 2: The story
+
+- [ ] Panel shows the AI-written story, with a source link for every claim
+- [ ] Progress judgment: on track or at risk, with reasons, blockers and who to ask
+- [ ] Stories generated in the background and cached in Forge storage, with a refresh button
+
+## Phase 3: Questions and newcomers 
+
+- [ ] "Ask this ticket": a Rovo agent answers questions with source links (fallback: chat in the panel)
+- [ ] "Read this first": the pages and concepts to read before the ticket makes sense
+- [ ] UI polish: loading, empty and error states
+
+## Phase 4: Demo and submit 
+
+- [ ] Bugs fixed; tested on tickets other than the demo ticket
+- [ ] Demo video on public YouTube, under 5 minutes (aim for about 3)
+- [ ] Devpost write-up, installation link and judge instructions
+
+## Buffer 
+
+- [ ] Submitted on Devpost by noon EST
+
+## Stretch (only if ahead of schedule)
+
+- [ ] Bitbucket: linked pull requests and reviewers in the story
+- [ ] Expose an MCP server from the Forge app (Best app with Atlassian MCP bonus)
+
+## Cut list (if time runs out)
+
+Drop in this order: Bitbucket code section → "Read this first" → Rovo agent (keep the panel's own chat) → progress judgment (keep the story).
+
+## Demo story (about 2 to 3 minutes)
+
+1. A new engineer opens a ticket she doesn't understand: 4 links, 30 comments, no clue why it exists.
+2. Ticket Story shows the story: created to support a goal, design decided in a linked doc, blocked for 2 weeks by another ticket, now at risk because of an API change.
+3. She asks, "Why do we retry only 3 times?" She gets the answer with a link to the decision page.
+4. Close with: no meeting needed, and the expert's time saved.

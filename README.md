@@ -1,0 +1,46 @@
+# Ticket Story
+
+> Every ticket has a story. Ticket Story tells it, answers your questions, and gets new people up to speed without booking a meeting with the expert.
+
+Ticket Story is an [Atlassian Forge](https://developer.atlassian.com/platform/forge/) app that lives in a Jira ticket. It pulls together the ticket, its links and comments, linked Confluence pages, and the people and goals around it through the Teamwork Graph. Then it:
+
+- **Tells the ticket's story:** why it exists, which goal it supports, what was decided, what blocked it, and who worked on it.
+- **Shows real progress:** on track or at risk, with reasons, blockers and who to ask.
+- **Answers questions:** "Ask this ticket" answers questions such as "Why was it done this way?", with a link to the source of every answer.
+- **Gets newcomers up to speed:** "Read this first" lists the pages to read before the ticket makes sense.
+
+All data stays inside Atlassian: the app runs on Forge with no outside servers.
+
+Built for [Codegeist 2026](https://codegeist2026.devpost.com/), category **Apps for Software Teams**.
+
+## Status
+
+In development. See [`specs/roadmap.md`](specs/roadmap.md).
+
+## Project docs
+
+- [`specs/mission.md`](specs/mission.md): the problem, the solution, who it's for
+- [`specs/tech-stack.md`](specs/tech-stack.md): the stack, risks and fallbacks
+- [`specs/roadmap.md`](specs/roadmap.md): the four-day plan
+
+## Development
+
+You need:
+
+- Node.js 22.23.4+, 24.22.1+ or 26.12.1+
+- The Forge CLI: `npm i -g @forge/cli`
+- An [Atlassian developer site](https://go.atlassian.com/cloud-dev) with Jira and Confluence
+
+```bash
+forge login     # once, with an Atlassian API token
+npm install
+forge deploy
+forge install   # choose your dev site and Jira
+forge tunnel    # optional: run functions locally while developing
+```
+
+Then open any Jira ticket on the site and find the **Ticket Story** panel.
+
+## Installing for judges
+
+The installation link and test instructions will be added here before submission.
