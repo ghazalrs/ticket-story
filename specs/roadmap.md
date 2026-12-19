@@ -8,7 +8,7 @@ Each phase is specced with `/feature-spec` before it is built. See `mission.md` 
 
 - [x] Forge app scaffolded and installed on a dev site; the Jira issue panel shows the ticket's raw links, comments and linked pages
 - [x] Seed script creates a fictional demo project: about 15 tickets, about 6 Confluence pages, 4 people, 1 goal
-- [ ] Access checked: Teamwork Graph API, Rovo on the dev site, Forge LLMs (enablement and cost)
+- [x] Access checked: Teamwork Graph API, Rovo on the dev site, Forge LLMs (enablement and cost)
 
 ## Phase 2: The story
 

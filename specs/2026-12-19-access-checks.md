@@ -103,31 +103,31 @@ This feature can be merged into `main` once every item below is true.
 
 ### Automated checks (each must exit 0)
 
-- [ ] `npm run typecheck`
-- [ ] `npm test`
-- [ ] `npm run lint`
-- [ ] `forge deploy --non-interactive -e development --approve MAJOR_VERSION_RULE`
+- [x] `npm run typecheck`
+- [x] `npm test`
+- [x] `npm run lint`
+- [x] `forge deploy --non-interactive -e development --approve MAJOR_VERSION_RULE`
 
 ### Sanity checks
 
-- [ ] Run the `get-ticket-data` action function with `issueKey: "not a key"` (via a unit test) and confirm it returns the validation error without calling Jira.
-- [ ] Run the Teamwork Graph probe on a key that doesn't exist (for example `WHD-9999`) and confirm the page shows an empty or error result instead of crashing.
+- [x] Run the `get-ticket-data` action function with `issueKey: "not a key"` (via a unit test) and confirm it returns the validation error without calling Jira.
+- [x] Run the Teamwork Graph probe on a key that doesn't exist (for example `WHD-9999`) and confirm the page shows an empty or error result instead of crashing.
 
 ### Manual checks
 
 On `ticketstory-demo.atlassian.net`:
 
-- [ ] The "Ticket Story checks" admin page opens and shows the three sections.
-- [ ] The Teamwork Graph probe on WHD-1 shows its result (related objects, or an error), and the result is pasted into the findings doc.
-- [ ] The Forge LLMs probe shows a reply, the model and token counts, or an error, and the result is pasted into the findings doc.
-- [ ] Rovo chat either lists the Ticket Story agent and answers the WHD-1 question using the action, or the findings doc records exactly why it couldn't (for example, no Rovo on the site).
-- [ ] The panel on WHD-1 still shows the same data as before.
+- [x] The "Ticket Story checks" admin page opens and shows the three sections.
+- [x] The Teamwork Graph probe on WHD-1 shows its result (related objects, or an error), and the result is pasted into the findings doc.
+- [x] The Forge LLMs probe shows a reply, the model and token counts, or an error, and the result is pasted into the findings doc.
+- [x] Rovo chat either lists the Ticket Story agent and answers the WHD-1 question using the action, or the findings doc records exactly why it couldn't (for example, no Rovo on the site).
+- [x] The panel on WHD-1 still shows the same data as before.
 
 ### Code review checklist
 
-- [ ] `specs/platform-access.md` answers, for each of the three: works or not, what it needs, cost, decision.
-- [ ] Every Jira and Teamwork Graph call uses `asUser()`.
-- [ ] The manifest adds only the scopes the probes use.
-- [ ] The action validates `issueKey` before calling Jira.
-- [ ] Nothing in the panel changed.
-- [ ] Nothing out of scope was added.
+- [x] `specs/platform-access.md` answers, for each of the three: works or not, what it needs, cost, decision.
+- [x] Every Jira and Teamwork Graph call uses `asUser()`.
+- [x] The manifest adds only the scopes the probes use.
+- [x] The action validates `issueKey` before calling Jira.
+- [x] Nothing in the panel changed.
+- [x] Nothing out of scope was added. (One addition inside the probe: a schema lookup, added after the docs' `title` field turned out not to exist. It answers which fields Phase 2 can use.)

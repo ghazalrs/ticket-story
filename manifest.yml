@@ -7,15 +7,66 @@ modules:
       render: native
       title: Ticket Story
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  # Admin-only page with one button per platform check (Phase 1 access checks).
+  jira:adminPage:
+    - key: ticket-story-checks
+      resource: checks-page
+      resolver:
+        function: checks-resolver
+      render: native
+      title: Ticket Story checks
+  # A Rovo agent that answers questions about a ticket using one action.
+  rovo:agent:
+    - key: ticket-story-agent
+      name: Ticket Story
+      description: Answers questions about a Jira ticket from its fields, links, comments and Confluence pages.
+      prompt: |
+        You help people understand a Jira ticket: why it exists, what was decided, what blocks it and who to ask.
+        Whenever the user names a ticket key (for example WHD-1), call the get-ticket-data action with that key.
+        If no key is given, ask for one.
+        Answer only from what the action returns, and say where each fact comes from:
+        the ticket field, the comment author and date, or the Confluence page title.
+        If the data doesn't answer the question, say so instead of guessing.
+      conversationStarters:
+        - What is WHD-1 about?
+        - What is blocking WHD-1?
+      actions:
+        - get-ticket-data
+  action:
+    - key: get-ticket-data
+      name: Get ticket data
+      function: get-ticket-data-action
+      actionVerb: GET
+      description: Gets a Jira ticket's summary, status, people, parent, linked tickets, subtasks, Confluence pages and newest comments.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: true
+          description: The Jira ticket key, for example WHD-1.
+  # Lets the app call Claude models through Forge LLMs (billed per use).
+  llm:
+    - key: ticket-story-llm
+      model:
+        - claude
   function:
     - key: resolver
       handler: index.handler
+    - key: checks-resolver
+      handler: index.checksHandler
+    - key: get-ticket-data-action
+      handler: index.getTicketDataAction
 resources:
   - key: issue-panel
     path: src/frontend/issue-panel/index.tsx
+  - key: checks-page
+    path: src/frontend/checks/index.tsx
 permissions:
   scopes:
     - read:jira-work
+    # Teamwork Graph: the object types the probe's query reads.
+    - read:graph:issue:jira
+    - read:graph:goal:atlassian
 app:
   runtime:
     name: nodejs26.x
