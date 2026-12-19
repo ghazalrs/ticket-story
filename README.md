@@ -49,6 +49,20 @@ npm run lint        # forge lint
 
 Then open any Jira ticket on the site and find the **Ticket Story** panel.
 
+## Demo data
+
+The demo uses a fictional company, Quillfern: the Jira project **Webhook Delivery** (`WHD`) and the Confluence space **Quillfern Engineering** (`QENG`). `npm run seed` creates or updates it from `scripts/seed/data.ts`, and is safe to rerun.
+
+Before the first run:
+
+1. Invite three teammate accounts to the site (Maya, Tom and Alex; Gmail `+` aliases work) with Jira and Confluence access, and accept each invite.
+2. Create the goal "99.9% reliable webhook delivery by Q1" in Atlassian Goals.
+3. Copy `.env.example` to `.env` and fill it in. Optional teammate tokens make their comments appear as them.
+
+```bash
+npm run seed
+```
+
 ## Installing for judges
 
 The installation link and test instructions will be added here before submission.

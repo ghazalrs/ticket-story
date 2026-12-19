@@ -18,12 +18,12 @@ Roadmap item: Seed script creates a fictional demo project: about 15 tickets, ab
 ### In scope
 
 - **People.** Three fictional teammates plus you:
-  - **Maya Okafor**, senior engineer, owns the delivery service and made the retry decision.
-  - **Tom Lindqvist**, engineering manager, reports most tickets.
-  - **Priya Raman**, platform engineer, owns the delivery attempts table and tracks the upstream payments API.
+  - **Maya**, senior engineer, owns the delivery service and made the retry decision.
+  - **Tom**, engineering manager, reports most tickets.
+  - **Alex**, platform engineer, owns the delivery attempts table and tracks the upstream payments API.
   - **You**, the new engineer in the demo.
 
-  You invite three email-alias accounts (for example `<you>+maya@<your domain>`) and accept each invite once. Their emails go in `.env`. The script looks up their account IDs by email and uses them as assignees, reporters and @mentions. An optional API token per teammate in `.env` lets the script post that teammate's comments as them; without one, their comments are posted as you, starting with "(Maya) ".
+  You invite three email-alias accounts (`<you>+maya`, `<you>+tom` and `<you>+alex` at your Gmail address) and accept each invite once. Their emails go in `.env`. The script looks up their account IDs by email and uses them as assignees, reporters and @mentions. An optional API token per teammate in `.env` lets the script post that teammate's comments as them; without one, their comments are posted as you, starting with "(Maya) ".
 - **Goal.** You create one goal by hand in Atlassian Goals: "99.9% reliable webhook delivery by Q1". The script writes a **Goal** page in QENG with the same statement, which links to the Atlassian Goal when `SEED_GOAL_URL` is set in `.env`, and links that page from the epic.
 - **Confluence.** The script creates the space **Quillfern Engineering** (`QENG`) and 6 pages:
   1. Goal: 99.9% reliable webhook delivery by Q1
@@ -44,7 +44,7 @@ Roadmap item: Seed script creates a fictional demo project: about 15 tickets, ab
 - **Output.** One line per action (`+` created, `~` updated, `-` removed, `=` unchanged) and a final count of each.
 - **Data and engine are separate.** All content lives in `scripts/seed/data.ts` (pure data, no API calls). `scripts/seed/index.ts` reads it and talks to Jira and Confluence.
 - A Vitest test checks the seed data for consistency.
-- `scripts/` is type-checked too (`tsconfig.json` includes it, with `@types/node`).
+- `scripts/` is type-checked too, with its own `scripts/tsconfig.json` (extends the root one, adds `@types/node`, `noEmit` and `.ts` import extensions so Node can run the files directly). `npm run typecheck` checks both.
 - `scripts/create-test-data.ts` is deleted, and `.env.example` lists the new settings.
 
 ### Out of scope
@@ -61,7 +61,7 @@ Roadmap item: Seed script creates a fictional demo project: about 15 tickets, ab
 
 | Decision | Choice | Reason |
 | -------- | ------ | ------ |
-| Teammates | 3 alias accounts you invite; the script looks them up by email | Real accounts show as assignees, reporters and mentions, so "who to ask" works |
+| Teammates | 3 alias accounts you invite (Maya, Tom, Alex; first names only); the script looks them up by email | Real accounts show as assignees, reporters and mentions, so "who to ask" works |
 | Comment authors | Each teammate's own token if set in `.env`, else posted as you with a "(Name) " prefix | Works without extra tokens; better with them |
 | Goal | Created by hand in Atlassian Goals, plus a Goal page in QENG linked from the epic | No Goals field on the site; the page keeps the story's source chain intact |
 | Old test data | Reuse WHD-1 to WHD-3 and rewrite them; remove the personal-space test page and its link | Keys stay stable; WHD-1 stays the hero ticket |
@@ -70,7 +70,7 @@ Roadmap item: Seed script creates a fictional demo project: about 15 tickets, ab
 | Content format | Comments and ticket descriptions written as short plain text in `data.ts` and turned into ADF; pages in Confluence storage format (simple HTML) | Easy to read and edit in one file |
 | Statuses | Set with the Jira transitions API, choosing the transition whose target status has the wanted name | Team-managed workflows have no fixed transition IDs |
 | Timeline | Stated in text and due dates, not in created dates | The APIs can't backdate |
-| Settings | `.env`: `ATLASSIAN_SITE`, `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `SEED_MAYA_EMAIL`, `SEED_TOM_EMAIL`, `SEED_PRIYA_EMAIL`, optional `SEED_MAYA_TOKEN`, `SEED_TOM_TOKEN`, `SEED_PRIYA_TOKEN`, optional `SEED_GOAL_URL` | Secrets and personal emails stay out of git |
+| Settings | `.env`: `ATLASSIAN_SITE`, `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `SEED_MAYA_EMAIL`, `SEED_TOM_EMAIL`, `SEED_ALEX_EMAIL`, optional `SEED_MAYA_TOKEN`, `SEED_TOM_TOKEN`, `SEED_ALEX_TOKEN`, optional `SEED_GOAL_URL` | Secrets and personal emails stay out of git |
 | Command | `npm run seed` (`node --env-file=.env scripts/seed/index.ts`) | One command to remember |
 | Missing teammate | If a teammate's email isn't set or isn't found, the script stops before changing anything and says which | Half-seeded data with the wrong assignees is worse than none |
 
@@ -80,17 +80,17 @@ Roadmap item: Seed script creates a fictional demo project: about 15 tickets, ab
 
 1. Confirm the current branch is `phase-1-seed-script` and the working tree is clean.
 2. Check the current docs for: creating a Confluence space (v2 `POST /wiki/api/v2/spaces`, else v1), creating pages, Jira transitions, setting reporter and assignee, user search by email, and deleting comments and issue links.
-3. Run `npm i -D @types/node`. Add `scripts` to `tsconfig.json`'s `include`, and `"seed": "node --env-file=.env scripts/seed/index.ts"` to `package.json`.
+3. Run `npm i -D @types/node`. Add `scripts/tsconfig.json` and run it from `npm run typecheck`, and add `"seed": "node --env-file=.env scripts/seed/index.ts"` to `package.json`.
 
 ### 2. You: manual setup
 
-1. Invite three alias accounts to the site with Jira and Confluence access, and accept each invite. Name them Maya Okafor, Tom Lindqvist and Priya Raman.
+1. Invite three alias accounts to the site with Jira and Confluence access, and accept each invite. They are named Maya, Tom and Alex (first names only).
 2. Create the goal "99.9% reliable webhook delivery by Q1" in Atlassian Goals, owned by Tom, and copy its URL.
 3. Fill in the `SEED_*` lines in `.env`.
 
 ### 3. Seed data
 
-1. Write `scripts/seed/data.ts`: people (by key: `you`, `maya`, `tom`, `priya`), the 6 pages, about 15 tickets (summary, type, status, assignee, reporter, due date, parent, description, comments with author, links, page links), with WHD-1 to WHD-3 marked by their existing keys.
+1. Write `scripts/seed/data.ts`: people (by key: `you`, `maya`, `tom`, `alex`), the 6 pages, about 15 tickets (summary, type, status, assignee, reporter, due date, parent, description, comments with author, links, page links), with WHD-1 to WHD-3 marked by their existing keys.
 2. Write the story so each demo fact has a source: the goal on the goal page; the design and the retry decision on their pages and in WHD-1's comments; the two-week block in WHD-1's comments and its link to WHD-3; the payments API v3 risk on its page, in a linked ticket and in WHD-1's latest comments.
 
 ### 4. Data test
@@ -135,34 +135,34 @@ This feature can be merged into `main` once every item below is true.
 
 ### Automated checks (each must exit 0)
 
-- [ ] `npm run typecheck` (now including `scripts/`)
-- [ ] `npm test`
-- [ ] `npm run lint`
-- [ ] `npm run seed`
+- [x] `npm run typecheck` (now including `scripts/`)
+- [x] `npm test`
+- [x] `npm run lint`
+- [x] `npm run seed`
 
 ### Sanity checks
 
-- [ ] Point one ticket's link at a summary that doesn't exist in `data.ts`, confirm `npm test` fails, then revert.
-- [ ] Remove `SEED_TOM_EMAIL` from `.env`, confirm `npm run seed` stops with a message naming Tom and changes nothing, then restore it.
-- [ ] A second `npm run seed` right after the first reports 0 created, 0 updated, 0 removed.
+- [x] Point one ticket's link at a summary that doesn't exist in `data.ts`, confirm `npm test` fails, then revert.
+- [x] Remove `SEED_TOM_EMAIL` from `.env`, confirm `npm run seed` stops with a message naming Tom and changes nothing, then restore it.
+- [x] A second `npm run seed` right after the first reports 0 created, 0 updated, 0 removed.
 
 ### Manual checks
 
 On `ticketstory-demo.atlassian.net`:
 
-- [ ] WHD has 13 to 17 tickets, with To Do, In Progress and Done all used.
-- [ ] Maya, Tom, Priya and you each appear as an assignee or reporter on at least one ticket.
-- [ ] QENG exists with the 6 pages, and the Goal page links to the Atlassian Goal.
-- [ ] The epic WHD-2 links the Goal page.
-- [ ] The Ticket Story panel on WHD-1 shows: parent WHD-2, "is blocked by WHD-3", the payments API v3 ticket as related, the decision and design pages, and about 20 comments with the newest 5 about the API risk.
-- [ ] The decision page answers "Why do we retry only 3 times?"
-- [ ] The test page in your personal space is gone, and WHD-1 no longer links it.
-- [ ] No real employer, customer or personal data appears in any ticket or page.
+- [x] WHD has 13 to 17 tickets, with To Do, In Progress and Done all used.
+- [x] Maya, Tom, Alex and you each appear as an assignee or reporter on at least one ticket.
+- [x] QENG exists with the 6 pages, and the Goal page links to the Atlassian Goal.
+- [x] The epic WHD-2 links the Goal page.
+- [x] The Ticket Story panel on WHD-1 shows: parent WHD-2, "is blocked by WHD-3", the payments API v3 ticket as related, the decision and design pages, and about 20 comments with the newest 5 about the API risk.
+- [x] The decision page answers "Why do we retry only 3 times?"
+- [x] The test page in your personal space is gone, and WHD-1 no longer links it.
+- [x] No real employer, customer or personal data appears in any ticket or page.
 
 ### Code review checklist
 
-- [ ] No tokens or emails are committed: `.env` is ignored, and `.env.example` has placeholders only.
-- [ ] `scripts/seed/data.ts` makes no API calls.
-- [ ] The script only changes the WHD project, the QENG space, and the one personal-space test page.
-- [ ] Nothing under `src/` or in `manifest.yml` changed, apart from importing `src/jira/adf.ts`.
-- [ ] Nothing out of scope was added.
+- [x] No tokens or emails are committed: `.env` is ignored, and `.env.example` has placeholders only.
+- [x] `scripts/seed/data.ts` makes no API calls.
+- [x] The script only changes the WHD project, the QENG space, and the one personal-space test page.
+- [x] Nothing under `src/` or in `manifest.yml` changed, apart from importing `src/jira/adf.ts`.
+- [x] Nothing out of scope was added.
