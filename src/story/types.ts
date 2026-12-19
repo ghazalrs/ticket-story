@@ -33,8 +33,36 @@ export type SectionTitle = (typeof SECTION_TITLES)[number];
 /** Sentences per section, so the story stays short. */
 export const MAX_SENTENCES_PER_SECTION = 3;
 
+/** A ticket the app lists itself (not written by the model), such as an open blocker. */
+export interface TicketLink {
+  key: string;
+  summary: string;
+  status: string;
+}
+
+/** The four progress verdicts, in the order the prompt explains them. */
+export const VERDICTS = ['On track', 'At risk', 'Blocked', 'Done'] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+/** Reasons per verdict, and who-to-ask lines, so the block stays short. */
+export const MAX_REASONS = 3;
+export const MAX_WHO_TO_ASK = 2;
+
+/** The progress judgment: the model's verdict and sourced sentences, plus app-computed blockers. */
+export interface Progress {
+  verdict: Verdict;
+  reasons: StorySentence[];
+  whoToAsk: StorySentence[];
+  /** From the app's signals, never from the model. */
+  openBlockers: TicketLink[];
+}
+
 /** What the getStory resolver returns on success. */
 export interface Story {
+  /** Null when the model gave no usable, sourced judgment; the story still shows. */
+  progress: Progress | null;
+  /** Open blockers from the signals, shown even when there is no judgment. */
+  openBlockers: TicketLink[];
   sections: StorySection[];
   /** How many sentences the model wrote that were dropped for lacking a valid source. */
   droppedSentences: number;

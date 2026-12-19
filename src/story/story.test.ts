@@ -11,6 +11,7 @@ import {
   storageToText,
   type StoryInput,
 } from './sources';
+import { computeSignals, signalsText } from './signals';
 import { SECTION_TITLES } from './types';
 
 // A small WHD-1-like ticket: one related ticket, one page, two comments.
@@ -26,8 +27,10 @@ const input: StoryInput = {
     updated: '2026-12-19T10:00:00.000+0000',
     dueDate: '2027-01-15',
     description: 'Retry deliveries that fail.',
+    resolved: false,
+    resolvedAt: null,
   },
-  related: [{ relationship: 'is blocked by', key: 'WHD-3', summary: 'Add delivery attempts table', status: 'Done' }],
+  related: [{ relationship: 'is blocked by', key: 'WHD-3', summary: 'Add delivery attempts table', status: 'Done', done: true }],
   pages: [{ title: 'Decision: webhook retry policy', url: 'https://site/wiki/spaces/QENG/pages/42/Decision', text: 'We retry 3 times.' }],
   comments: [
     { id: '100', author: 'Maya', created: '2026-12-03T09:00:00.000+0000', text: 'Decided: 3 retries.' },
@@ -60,7 +63,7 @@ describe('buildSources', () => {
     const withParent = buildSources({
       ...input,
       related: [
-        { relationship: 'is part of Epic', key: 'WHD-2', summary: 'Reliable webhook delivery', status: 'In Progress', description: 'Deliver 99.9% of events.' },
+        { relationship: 'is part of Epic', key: 'WHD-2', summary: 'Reliable webhook delivery', status: 'In Progress', done: false, description: 'Deliver 99.9% of events.' },
       ],
     });
     expect(withParent[1].body).toBe(
@@ -197,5 +200,163 @@ describe('helpers', () => {
   it('turns Confluence storage format into plain text', () => {
     const html = '<h2>Decision</h2><p>We retry <strong>3 times</strong> &amp; then DLQ.</p><ul><li>1 min</li><li>10 min</li></ul>';
     expect(storageToText(html)).toBe('Decision\nWe retry 3 times & then DLQ.\n\n- 1 min\n- 10 min');
+  });
+});
+
+// ---- Progress judgment -----------------------------------------------------
+
+const NOW = new Date('2026-12-19T15:00:00.000Z');
+
+/** The base input with an open blocker, a done blocker and two children (one open). */
+const progressInput: StoryInput = {
+  ...input,
+  related: [
+    { relationship: 'is blocked by', key: 'WHD-3', summary: 'Add delivery attempts table', status: 'Done', done: true },
+    { relationship: 'is blocked by', key: 'WHD-8', summary: 'Adapt payloads to v3', status: 'To Do', done: false },
+    { relationship: 'has subtask', key: 'WHD-4', summary: 'Backoff', status: 'Done', done: true },
+    { relationship: 'has child work item', key: 'WHD-5', summary: 'Stop at 3', status: 'In Progress', done: false },
+  ],
+};
+
+describe('computeSignals', () => {
+  it('counts days left, staleness, open blockers and open children', () => {
+    const signals = computeSignals(progressInput, NOW);
+    expect(signals).toMatchObject({
+      today: '2026-12-19',
+      dueDate: '2027-01-15',
+      daysLeft: 27,
+      resolved: false,
+      daysSinceUpdate: 0,
+      openChildren: 1,
+      totalChildren: 2,
+    });
+    expect(signals.openBlockers).toEqual([{ key: 'WHD-8', summary: 'Adapt payloads to v3', status: 'To Do' }]);
+  });
+
+  it('handles overdue, no due date, resolved and stale tickets', () => {
+    const overdue = computeSignals({ ...input, issue: { ...input.issue, dueDate: '2026-12-15' } }, NOW);
+    expect(overdue.daysLeft).toBe(-4);
+    expect(signalsText(overdue)).toContain('Due 2026-12-15: overdue by 4 day(s).');
+
+    const noDue = computeSignals({ ...input, issue: { ...input.issue, dueDate: null } }, NOW);
+    expect(noDue.daysLeft).toBeNull();
+    expect(signalsText(noDue)).toContain('There is no due date.');
+
+    const done = computeSignals({ ...input, issue: { ...input.issue, resolved: true, updated: '2026-12-09T15:00:00.000+0000' } }, NOW);
+    expect(done.resolved).toBe(true);
+    expect(done.daysLeft).toBeNull();
+    expect(done.daysSinceUpdate).toBe(10);
+    expect(signalsText(done)).toContain('Resolved: yes.');
+    expect(signalsText(done)).not.toContain('overdue');
+  });
+
+  it('measures a resolved ticket against its resolution date, not today', () => {
+    const issue = { ...input.issue, resolved: true, dueDate: '2026-12-15' };
+    const late = computeSignals({ ...input, issue: { ...issue, resolvedAt: '2026-12-17T10:00:00.000+0000' } }, NOW);
+    expect(late.daysLateAtResolution).toBe(2);
+    expect(signalsText(late)).toContain('Due 2026-12-15: finished 2 day(s) after the due date.');
+    expect(signalsText(late)).toContain('Resolved: yes, on 2026-12-17.');
+    const early = computeSignals({ ...input, issue: { ...issue, resolvedAt: '2026-12-12T10:00:00.000+0000' } }, NOW);
+    expect(signalsText(early)).toContain('finished 3 day(s) before the due date.');
+  });
+
+  it('writes the signals as plain text', () => {
+    const text = signalsText(computeSignals(progressInput, NOW));
+    expect(text).toContain('Today is 2026-12-19.');
+    expect(text).toContain('Due 2027-01-15: 27 day(s) from today.');
+    expect(text).toContain('Open blockers: WHD-8 "Adapt payloads to v3" (To Do).');
+    expect(text).toContain('Subtasks and child work items: 1 of 2 still open.');
+  });
+
+  it('becomes source 2, linked to the ticket, when given to buildSources', () => {
+    const sources = buildSources(input, computeSignals(input, NOW));
+    expect(sources[1]).toMatchObject({ n: 2, ref: { kind: 'ticket', key: 'WHD-1' } });
+    expect(sources[1].heading).toContain('Progress signals');
+    expect(sources[1].body).toContain('Open blockers: none.');
+    expect(sources[2].ref).toEqual({ kind: 'ticket', key: 'WHD-3' });
+  });
+});
+
+describe('progress prompt', () => {
+  it('explains the verdicts and asks for the progress object', () => {
+    for (const verdict of ['"On track"', '"At risk"', '"Blocked"', '"Done"']) expect(SYSTEM_PROMPT).toContain(verdict);
+    expect(SYSTEM_PROMPT).toContain('never work out dates yourself');
+    expect(SYSTEM_PROMPT).toContain("Never guess anyone's pronouns");
+    expect(SYSTEM_PROMPT).toContain('never in the story sections');
+    expect(SYSTEM_PROMPT).toContain('"progress":{"verdict"');
+  });
+});
+
+describe('parseStory progress', () => {
+  const signals = computeSignals(input, NOW);
+  const sources = buildSources(input, signals);
+  const sections = [{ title: 'Why it exists', sentences: [{ text: 'Deliveries were dropped.', sources: [1] }] }];
+  const reply = (progress: unknown) => JSON.stringify({ progress, sections });
+
+  // Sources: 1 ticket, 2 signals, 3 WHD-3, 4 page, 5 Maya's comment, 6 Tom's comment.
+  it('keeps a sourced verdict, reasons and who to ask', () => {
+    const parsed = parseStory(
+      reply({
+        verdict: 'At risk',
+        reasons: [{ text: 'v3 lands three days before the due date.', sources: [2, 6] }],
+        whoToAsk: [{ text: 'Tom made the call.', sources: [6] }],
+      }),
+      sources,
+      signals,
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.progress).toEqual({
+      verdict: 'At risk',
+      reasons: [
+        {
+          text: 'v3 lands three days before the due date.',
+          sources: [
+            { kind: 'ticket', key: 'WHD-1' },
+            { kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000' },
+          ],
+        },
+      ],
+      whoToAsk: [
+        { text: 'Tom made the call.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000' }] },
+      ],
+      openBlockers: [],
+    });
+  });
+
+  it('forces Done for a resolved ticket, whatever the model says', () => {
+    const resolved = computeSignals({ ...input, issue: { ...input.issue, resolved: true } }, NOW);
+    const parsed = parseStory(reply({ verdict: 'At risk', reasons: [] }), buildSources(input, resolved), resolved);
+    expect(parsed.ok && parsed.progress?.verdict).toBe('Done');
+  });
+
+  it('shows no judgment when no reason has a valid source, but keeps the story', () => {
+    const parsed = parseStory(reply({ verdict: 'At risk', reasons: [{ text: 'Trust me.', sources: [999] }] }), sources, signals);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.progress).toBeNull();
+    expect(parsed.droppedSentences).toBe(1);
+    expect(parsed.sections[0].sentences).toHaveLength(1);
+  });
+
+  it('rejects unknown verdicts, and Done for an unresolved ticket', () => {
+    const reason = [{ text: 'Something.', sources: [2] }];
+    for (const verdict of ['Fine', 'Done', 42]) {
+      const parsed = parseStory(reply({ verdict, reasons: reason }), sources, signals);
+      expect(parsed.ok && parsed.progress).toBeNull();
+    }
+  });
+
+  it('survives a missing or broken progress object', () => {
+    for (const progress of [undefined, null, 'oops', { reasons: 'x' }]) {
+      const parsed = parseStory(reply(progress), sources, signals);
+      expect(parsed.ok).toBe(true);
+      expect(parsed.ok && parsed.progress).toBeNull();
+    }
+  });
+
+  it('caps reasons and who to ask', () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ text: `Reason ${i}.`, sources: [2] }));
+    const parsed = parseStory(reply({ verdict: 'On track', reasons: many, whoToAsk: many }), sources, signals);
+    expect(parsed.ok && parsed.progress?.reasons).toHaveLength(3);
+    expect(parsed.ok && parsed.progress?.whoToAsk).toHaveLength(2);
   });
 });
