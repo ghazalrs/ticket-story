@@ -1,0 +1,21 @@
+modules:
+  jira:issuePanel:
+    - key: ticket-story-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Ticket Story
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: issue-panel
+    path: src/frontend/issue-panel/index.tsx
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/cdca2ec4-614d-4305-83f2-ae882cad4eae
