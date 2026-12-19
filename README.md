@@ -39,6 +39,14 @@ forge install   # choose your dev site and Jira
 forge tunnel    # optional: run functions locally while developing
 ```
 
+Checks:
+
+```bash
+npm run typecheck   # TypeScript
+npm test            # unit tests (Vitest)
+npm run lint        # forge lint
+```
+
 Then open any Jira ticket on the site and find the **Ticket Story** panel.
 
 ## Installing for judges
