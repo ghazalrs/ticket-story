@@ -13,6 +13,9 @@ modules:
 resources:
   - key: issue-panel
     path: src/frontend/issue-panel/index.tsx
+permissions:
+  scopes:
+    - read:jira-work
 app:
   runtime:
     name: nodejs26.x

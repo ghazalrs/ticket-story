@@ -1,0 +1,42 @@
+{
+  "key": "WHD-1",
+  "fields": {
+    "summary": "Retry failed webhook deliveries",
+    "status": { "name": "In Progress" },
+    "issuetype": { "name": "Task" },
+    "assignee": { "displayName": "Maya Okafor" },
+    "reporter": { "displayName": "Tom Lindqvist" },
+    "created": "2026-12-01T10:00:00.000+0000",
+    "updated": "2026-12-17T16:30:00.000+0000",
+    "parent": {
+      "key": "WHD-10",
+      "fields": {
+        "summary": "Reliable webhook delivery",
+        "status": { "name": "In Progress" },
+        "issuetype": { "name": "Epic" }
+      }
+    },
+    "issuelinks": [
+      {
+        "type": { "name": "Blocks", "inward": "is blocked by", "outward": "blocks" },
+        "inwardIssue": {
+          "key": "WHD-2",
+          "fields": { "summary": "Add delivery attempts table", "status": { "name": "Done" } }
+        }
+      },
+      {
+        "type": { "name": "Relates", "inward": "relates to", "outward": "relates to" },
+        "outwardIssue": {
+          "key": "WHD-3",
+          "fields": { "summary": "Alert on dead-lettered webhooks", "status": { "name": "To Do" } }
+        }
+      }
+    ],
+    "subtasks": [
+      {
+        "key": "WHD-4",
+        "fields": { "summary": "Write backoff schedule", "status": { "name": "To Do" } }
+      }
+    ]
+  }
+}
