@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
+  Button,
   Heading,
   Inline,
   Link,
@@ -13,6 +14,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Section, TicketData, TicketRef } from '../../types';
+import type { Story } from '../../story/types';
+import { sourceLabel, sourceUrl } from '../../story/links';
 
 // ---- Small helpers ----
 
@@ -122,6 +125,84 @@ const TicketView = ({ ticket, siteUrl }: { ticket: TicketData; siteUrl: string }
   </Stack>
 );
 
+// ---- The story ----
+
+/** Shown for a section the sources say nothing about. */
+const NOTHING_SAID = 'Nothing in the ticket or its pages says this.';
+
+/** The five story sections; each sentence is followed by links to its sources. */
+const StoryView = ({ story, siteUrl }: { story: Story; siteUrl: string }) => (
+  <Stack space="space.200">
+    {story.sections.map((section) => (
+      <Stack key={section.title} space="space.075">
+        <Heading size="xsmall">{section.title}</Heading>
+        {section.sentences.length === 0 ? (
+          <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
+        ) : (
+          section.sentences.map((sentence, index) => (
+            <Inline key={index} space="space.075" alignBlock="baseline" shouldWrap>
+              <Text>{sentence.text}</Text>
+              {sentence.sources.map((ref, refIndex) => (
+                <Link key={refIndex} href={sourceUrl(ref, siteUrl)} openNewTab>
+                  [{sourceLabel(ref)}]
+                </Link>
+              ))}
+            </Inline>
+          ))
+        )}
+      </Stack>
+    ))}
+    {story.notes.map((note, index) => (
+      <Text key={`note-${index}`} color="color.text.subtlest">
+        Note: {note}
+      </Text>
+    ))}
+    <Text color="color.text.subtlest">
+      Written by {story.model} in {(story.durationMs / 1000).toFixed(1)}s from the ticket, its links, comments and pages.
+      {story.droppedSentences > 0 ? ` ${story.droppedSentences} unsourced sentence(s) were left out.` : ''}
+    </Text>
+  </Stack>
+);
+
+type StoryState = { status: 'idle' } | { status: 'loading' } | { status: 'done'; result: Section<Story> };
+
+/** The "Tell the story" button, and the story or its error once generated. */
+const StoryPanel = ({ siteUrl }: { siteUrl: string }) => {
+  const [state, setState] = useState<StoryState>({ status: 'idle' });
+
+  const tell = () => {
+    setState({ status: 'loading' });
+    invoke<Section<Story>>('getStory')
+      .then((response) => setState({ status: 'done', result: response as Section<Story> }))
+      .catch((error: unknown) =>
+        setState({ status: 'done', result: { ok: false, error: error instanceof Error ? error.message : String(error) } }),
+      );
+  };
+
+  if (state.status === 'idle') {
+    return (
+      <Stack space="space.100">
+        <Inline>
+          <Button appearance="primary" onClick={tell}>
+            Tell the story
+          </Button>
+        </Inline>
+        <Text color="color.text.subtlest">Writes a short, sourced story of this ticket with AI. Each press is billed.</Text>
+      </Stack>
+    );
+  }
+  if (state.status === 'loading') return <Spinner label="Writing the story" />;
+  if (!state.result.ok) {
+    return (
+      <SectionMessage appearance="error" title="Couldn't write the story">
+        <Text>{state.result.error}</Text>
+        <Button onClick={tell}>Try again</Button>
+      </SectionMessage>
+    );
+  }
+  return <StoryView story={state.result.value} siteUrl={siteUrl} />;
+};
+
 // ---- The panel ----
 
 const App = () => {
@@ -147,7 +228,12 @@ const App = () => {
     );
   }
 
-  return <TicketView ticket={result.value} siteUrl={context.siteUrl} />;
+  return (
+    <Stack space="space.400">
+      <StoryPanel siteUrl={context.siteUrl} />
+      <TicketView ticket={result.value} siteUrl={context.siteUrl} />
+    </Stack>
+  );
 };
 
 ForgeReconciler.render(

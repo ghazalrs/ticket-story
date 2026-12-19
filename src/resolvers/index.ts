@@ -1,6 +1,8 @@
 import Resolver from '@forge/resolver';
 import { fetchTicket } from '../jira/client';
 import { mapTicket } from '../jira/map';
+import { generateStory } from '../story/generate';
+import type { Story } from '../story/types';
 import type { Section, TicketData } from '../types';
 
 // Resolvers are backend functions the panel calls with `invoke` from @forge/bridge.
@@ -22,6 +24,23 @@ resolver.define('getTicketData', async ({ context }): Promise<Section<TicketData
     return { ok: false, error: `Couldn't load ${issueKey}: ${raw.issue.error}` };
   }
   return { ok: true, value: mapTicket(raw.issue.value, raw.comments, raw.remoteLinks) };
+});
+
+/**
+ * Writes the ticket's story with Forge LLMs. Billed per call, so the panel
+ * only calls it when the user presses "Tell the story".
+ * Like getTicketData, the key comes from the context, not the payload.
+ */
+resolver.define('getStory', async ({ context }): Promise<Section<Story>> => {
+  const issueKey: unknown = context.extension?.issue?.key;
+  if (typeof issueKey !== 'string' || issueKey === '') {
+    return { ok: false, error: 'This panel is not open on a Jira ticket.' };
+  }
+  const cloudId: unknown = context.cloudId;
+  if (typeof cloudId !== 'string' || cloudId === '') {
+    return { ok: false, error: 'No cloudId in the Forge context.' };
+  }
+  return generateStory(issueKey, cloudId);
 });
 
 export const handler = resolver.getDefinitions();
