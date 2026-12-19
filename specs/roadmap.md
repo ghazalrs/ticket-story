@@ -13,7 +13,7 @@ Each phase is specced with `/feature-spec` before it is built. See `mission.md` 
 ## Phase 2: The story
 
 - [x] Panel shows the AI-written story, with a source link for every claim
-- [ ] Progress judgment: on track or at risk, with reasons, blockers and who to ask
+- [x] Progress judgment: on track or at risk, with reasons, blockers and who to ask
 - [ ] Stories generated in the background and cached in Forge storage, with a refresh button
 
 ## Phase 3: Questions and newcomers 

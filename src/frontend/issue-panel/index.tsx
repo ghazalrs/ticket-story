@@ -8,13 +8,14 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Strong,
   Text,
   useProductContext,
   type LozengeProps,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Section, TicketData, TicketRef } from '../../types';
-import type { Story } from '../../story/types';
+import type { Progress, Story, StorySentence, TicketLink, Verdict } from '../../story/types';
 import { sourceLabel, sourceUrl } from '../../story/links';
 
 // ---- Small helpers ----
@@ -130,25 +131,81 @@ const TicketView = ({ ticket, siteUrl }: { ticket: TicketData; siteUrl: string }
 /** Shown for a section the sources say nothing about. */
 const NOTHING_SAID = 'Nothing in the ticket or its pages says this.';
 
-/** The five story sections; each sentence is followed by links to its sources. */
+/** One model-written sentence, followed by a link to each of its sources. */
+const SourcedSentence = ({ sentence, siteUrl }: { sentence: StorySentence; siteUrl: string }) => (
+  <Inline space="space.075" alignBlock="baseline" shouldWrap>
+    <Text>{sentence.text}</Text>
+    {sentence.sources.map((ref, refIndex) => (
+      <Link key={refIndex} href={sourceUrl(ref, siteUrl)} openNewTab>
+        [{sourceLabel(ref)}]
+      </Link>
+    ))}
+  </Inline>
+);
+
+/** Lozenge colors per verdict: green, yellow, red, grey. */
+const VERDICT_APPEARANCE: Record<Verdict, LozengeProps['appearance']> = {
+  'On track': 'success',
+  'At risk': 'moved',
+  Blocked: 'removed',
+  Done: 'default',
+};
+
+/** Shown when the model gave no usable, sourced judgment. */
+const NO_JUDGMENT = 'Not enough in the ticket or its pages to judge progress.';
+
+/** "Open blockers: WHD-8 (To Do), …", from the app's own signals. */
+const OpenBlockers = ({ blockers, siteUrl }: { blockers: TicketLink[]; siteUrl: string }) => (
+  <Inline space="space.075" alignBlock="baseline" shouldWrap>
+    <Text>Open blockers:</Text>
+    {blockers.length === 0 ? <Text>none</Text> : null}
+    {blockers.map((blocker) => (
+      <Inline key={blocker.key} space="space.050" alignBlock="baseline">
+        <Link href={`${siteUrl}/browse/${blocker.key}`} openNewTab>
+          {blocker.key}
+        </Link>
+        <Text>{blocker.summary}</Text>
+        <Lozenge appearance={statusAppearance(blocker.status)}>{blocker.status}</Lozenge>
+      </Inline>
+    ))}
+  </Inline>
+);
+
+/** The progress judgment: verdict, reasons, open blockers and who to ask. */
+const ProgressView = ({ progress, openBlockers, siteUrl }: { progress: Progress | null; openBlockers: TicketLink[]; siteUrl: string }) => (
+  <Stack space="space.075">
+    <Inline space="space.100" alignBlock="center">
+      <Heading size="xsmall">Progress</Heading>
+      {progress ? <Lozenge appearance={VERDICT_APPEARANCE[progress.verdict]} isBold>{progress.verdict}</Lozenge> : null}
+    </Inline>
+    {progress ? (
+      progress.reasons.map((sentence, index) => <SourcedSentence key={index} sentence={sentence} siteUrl={siteUrl} />)
+    ) : (
+      <Text color="color.text.subtlest">{NO_JUDGMENT}</Text>
+    )}
+    <OpenBlockers blockers={openBlockers} siteUrl={siteUrl} />
+    {progress && progress.whoToAsk.length > 0 ? (
+      <Stack space="space.050">
+        <Strong>Who to ask</Strong>
+        {progress.whoToAsk.map((sentence, index) => (
+          <SourcedSentence key={index} sentence={sentence} siteUrl={siteUrl} />
+        ))}
+      </Stack>
+    ) : null}
+  </Stack>
+);
+
+/** The progress judgment, then the five story sections; each sentence links to its sources. */
 const StoryView = ({ story, siteUrl }: { story: Story; siteUrl: string }) => (
   <Stack space="space.200">
+    <ProgressView progress={story.progress} openBlockers={story.openBlockers} siteUrl={siteUrl} />
     {story.sections.map((section) => (
       <Stack key={section.title} space="space.075">
         <Heading size="xsmall">{section.title}</Heading>
         {section.sentences.length === 0 ? (
           <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
         ) : (
-          section.sentences.map((sentence, index) => (
-            <Inline key={index} space="space.075" alignBlock="baseline" shouldWrap>
-              <Text>{sentence.text}</Text>
-              {sentence.sources.map((ref, refIndex) => (
-                <Link key={refIndex} href={sourceUrl(ref, siteUrl)} openNewTab>
-                  [{sourceLabel(ref)}]
-                </Link>
-              ))}
-            </Inline>
-          ))
+          section.sentences.map((sentence, index) => <SourcedSentence key={index} sentence={sentence} siteUrl={siteUrl} />)
         )}
       </Stack>
     ))}

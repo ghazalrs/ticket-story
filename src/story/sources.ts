@@ -2,6 +2,7 @@
 // The model may only make claims that cite these numbers, and the app checks
 // every number it gets back (see parse.ts). Pure functions only: no Forge imports.
 
+import { signalsText, type Signals } from './signals';
 import type { SourceRef } from './types';
 
 /** Longest page text kept per Confluence page, so the prompt stays small. */
@@ -23,11 +24,23 @@ export interface StoryInput {
     updated: string;
     dueDate: string | null;
     description: string;
+    /** Jira's status category is "done" (not the status name, which teams rename). */
+    resolved: boolean;
+    /** ISO timestamp of the resolution, when Jira has one. */
+    resolvedAt: string | null;
   };
   /** Oldest first. */
   comments: { id: string; author: string; created: string; text: string }[];
   /** Parent, linked tickets, subtasks and children, each worded from this ticket's side. */
-  related: { relationship: string; key: string; summary: string; status: string; description?: string }[];
+  related: {
+    relationship: string;
+    key: string;
+    summary: string;
+    status: string;
+    /** Jira's status category is "done". */
+    done: boolean;
+    description?: string;
+  }[];
   /** Linked Confluence pages; text is null when the page couldn't be read. */
   pages: { title: string; url: string; text: string | null }[];
 }
@@ -48,10 +61,11 @@ function day(iso: string): string {
 }
 
 /**
- * Builds the numbered sources in a fixed order: the ticket, related tickets,
- * linked pages, then comments oldest first. Unit-tested.
+ * Builds the numbered sources in a fixed order: the ticket, the progress
+ * signals (when given), related tickets, linked pages, then comments oldest
+ * first. Unit-tested.
  */
-export function buildSources(input: StoryInput): Source[] {
+export function buildSources(input: StoryInput, signals?: Signals): Source[] {
   const { issue } = input;
   const items: Omit<Source, 'n'>[] = [];
 
@@ -66,6 +80,14 @@ export function buildSources(input: StoryInput): Source[] {
       `Description:\n${issue.description || '(none)'}`,
     ].join('\n'),
   });
+
+  if (signals) {
+    items.push({
+      ref: { kind: 'ticket', key: issue.key },
+      heading: `Progress signals for ${issue.key}, computed by the app`,
+      body: signalsText(signals),
+    });
+  }
 
   for (const ticket of input.related) {
     items.push({

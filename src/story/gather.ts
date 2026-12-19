@@ -17,10 +17,18 @@ import { CONFLUENCE_APP_TYPE, mapLink, type JiraIssueLink } from '../jira/map';
 import { jiraIssueAri } from '../probes/teamwork-graph';
 import { issueIdFromAri, MAX_COMMENTS, pageIdFromLink, storageToText, type StoryInput } from './sources';
 
+/** A Jira status with its category; category key "done" means resolved, whatever the name. */
+interface JiraStatus {
+  name?: string;
+  statusCategory?: { key?: string };
+}
+
 interface IssueRef {
   key: string;
-  fields?: { summary?: string; status?: { name?: string }; issuetype?: { name?: string } };
+  fields?: { summary?: string; status?: JiraStatus; issuetype?: { name?: string } };
 }
+
+const isDone = (status: JiraStatus | undefined) => status?.statusCategory?.key === 'done';
 
 interface StoryIssue {
   id: string;
@@ -29,12 +37,14 @@ interface StoryIssue {
     summary?: string;
     description?: AdfNode | null;
     issuetype?: { name?: string };
-    status?: { name?: string };
+    status?: JiraStatus;
     assignee?: { displayName?: string } | null;
     reporter?: { displayName?: string } | null;
     created?: string;
     updated?: string;
     duedate?: string | null;
+    /** When the ticket was resolved; null while open. */
+    resolutiondate?: string | null;
     parent?: IssueRef;
     issuelinks?: JiraIssueLink[];
     subtasks?: IssueRef[];
@@ -43,7 +53,7 @@ interface StoryIssue {
 
 const STORY_FIELDS = [
   'summary', 'description', 'issuetype', 'status', 'assignee', 'reporter',
-  'created', 'updated', 'duedate', 'parent', 'issuelinks', 'subtasks',
+  'created', 'updated', 'duedate', 'resolutiondate', 'parent', 'issuelinks', 'subtasks',
 ].join(',');
 
 const CHILDREN_QUERY = `
@@ -104,6 +114,7 @@ export async function gatherStoryInput(issueKey: string, cloudId: string): Promi
     key: ticket.key,
     summary: ticket.fields?.summary ?? '',
     status: ticket.fields?.status?.name ?? 'Unknown',
+    done: isDone(ticket.fields?.status),
   });
   if (fields.parent) {
     related.push({
@@ -113,7 +124,17 @@ export async function gatherStoryInput(issueKey: string, cloudId: string): Promi
   }
   for (const link of fields.issuelinks ?? []) {
     const linked = mapLink(link);
-    if (linked) related.push({ relationship: linked.relationship, key: linked.key, summary: linked.summary, status: linked.status });
+    // mapLink keeps the status name only; the category comes from the raw link.
+    const other = (link.inwardIssue ?? link.outwardIssue) as IssueRef | undefined;
+    if (linked) {
+      related.push({
+        relationship: linked.relationship,
+        key: linked.key,
+        summary: linked.summary,
+        status: linked.status,
+        done: isDone(other?.fields?.status),
+      });
+    }
   }
   for (const subtask of fields.subtasks ?? []) related.push(ref('has subtask', subtask));
   // Subtasks are also children in the graph; list each ticket once.
@@ -135,6 +156,8 @@ export async function gatherStoryInput(issueKey: string, cloudId: string): Promi
         updated: fields.updated ?? '',
         dueDate: fields.duedate ?? null,
         description: adfToText(fields.description),
+        resolved: isDone(fields.status),
+        resolvedAt: fields.resolutiondate ?? null,
       },
       comments,
       related,
@@ -197,7 +220,10 @@ async function fetchPages(issueKey: string, notes: string[]): Promise<StoryInput
 }
 
 /** Child work items from Teamwork Graph, with summaries from one Jira search. */
-async function fetchChildren(cloudId: string, issueId: string): Promise<{ key: string; summary: string; status: string }[]> {
+async function fetchChildren(
+  cloudId: string,
+  issueId: string,
+): Promise<{ key: string; summary: string; status: string; done: boolean }[]> {
   const response = await api.asUser().requestTeamworkGraph(CHILDREN_QUERY, { ari: jiraIssueAri(cloudId, issueId) });
   const body = (await response.json()) as {
     data?: { children?: { edges?: Array<{ node?: { id?: string } | null } | null> | null } | null } | null;
@@ -218,6 +244,7 @@ async function fetchChildren(cloudId: string, issueId: string): Promise<{ key: s
     key: child.key,
     summary: child.fields?.summary ?? '',
     status: child.fields?.status?.name ?? 'Unknown',
+    done: isDone(child.fields?.status),
   }));
 }
 

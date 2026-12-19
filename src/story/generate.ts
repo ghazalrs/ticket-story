@@ -7,6 +7,7 @@ import { gatherStoryInput } from './gather';
 import { parseStory } from './parse';
 import { buildUserPrompt, SYSTEM_PROMPT } from './prompt';
 import { buildSources } from './sources';
+import { computeSignals } from './signals';
 import type { Section } from '../types';
 import type { Story } from './types';
 
@@ -17,7 +18,9 @@ export async function generateStory(issueKey: string, cloudId: string): Promise<
   const gathered = await gatherStoryInput(issueKey, cloudId);
   if (!gathered.ok) return gathered;
 
-  const sources = buildSources(gathered.input);
+  // Facts the model must not compute itself (dates, days left, blockers).
+  const signals = computeSignals(gathered.input, new Date());
+  const sources = buildSources(gathered.input, signals);
   const started = Date.now();
   let reply: string;
   let usage: { input_tokens?: number; output_tokens?: number } | undefined;
@@ -29,7 +32,7 @@ export async function generateStory(issueKey: string, cloudId: string): Promise<
         { role: 'user', content: buildUserPrompt(sources) },
       ],
       temperature: 0,
-      max_completion_tokens: 1500,
+      max_completion_tokens: 2000,
     });
     const content = response.choices[0]?.message.content;
     reply = typeof content === 'string' ? content : (content ?? []).map((part) => part.text).join('');
@@ -39,12 +42,14 @@ export async function generateStory(issueKey: string, cloudId: string): Promise<
   }
   const durationMs = Date.now() - started;
 
-  const parsed = parseStory(reply, sources);
+  const parsed = parseStory(reply, sources, signals);
   if (!parsed.ok) return parsed;
 
   return {
     ok: true,
     value: {
+      progress: parsed.progress,
+      openBlockers: signals.openBlockers,
       sections: parsed.sections,
       droppedSentences: parsed.droppedSentences,
       notes: gathered.notes,

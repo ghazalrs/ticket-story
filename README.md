@@ -72,6 +72,7 @@ On any ticket, the Ticket Story panel's **Tell the story** button writes a short
   - up to 50 comments;
   - linked and child tickets (children come from Teamwork Graph);
   - the text of linked Confluence pages.
+- **Progress:** above the story, a verdict (On track, At risk, Blocked or Done) with sourced reasons, the open blockers and who to ask. The app works out the dates itself: today's date, days left, how early or late a resolved ticket finished, and which blockers are still open. The model judges from those figures and cites them. A resolved ticket always shows Done.
 - **Every sentence links to its source:** a ticket, a comment or a page. Sentences without a valid source are left out.
 - **Model:** `claude-sonnet-5-5` through Forge LLMs, which takes about 2 to 6 seconds. Each press is billed, at roughly 5 cents.
 - **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.

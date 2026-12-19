@@ -3,15 +3,30 @@
 // no source, or only numbers that don't exist, is dropped. Pure, unit-tested.
 
 import type { Source } from './sources';
-import { MAX_SENTENCES_PER_SECTION, SECTION_TITLES, type SourceRef, type StorySection } from './types';
+import type { Signals } from './signals';
+import {
+  MAX_REASONS,
+  MAX_SENTENCES_PER_SECTION,
+  MAX_WHO_TO_ASK,
+  SECTION_TITLES,
+  VERDICTS,
+  type Progress,
+  type SourceRef,
+  type StorySection,
+  type StorySentence,
+  type Verdict,
+} from './types';
 
 export type ParsedStory =
-  | { ok: true; sections: StorySection[]; droppedSentences: number }
+  | { ok: true; sections: StorySection[]; progress: Progress | null; droppedSentences: number }
   | { ok: false; error: string };
+
+type RawSentence = { text?: unknown; sources?: unknown };
 
 /** The JSON we asked for; everything is optional because the model may not comply. */
 interface RawReply {
-  sections?: Array<{ title?: unknown; sentences?: Array<{ text?: unknown; sources?: unknown }> }>;
+  sections?: Array<{ title?: unknown; sentences?: RawSentence[] }>;
+  progress?: { verdict?: unknown; reasons?: RawSentence[]; whoToAsk?: RawSentence[] } | null;
 }
 
 /**
@@ -25,7 +40,12 @@ function extractJson(reply: string): unknown {
   return JSON.parse(reply.slice(start, end + 1));
 }
 
-export function parseStory(reply: string, sources: Source[]): ParsedStory {
+/**
+ * Checks the reply. `signals` drive the progress rules: a resolved ticket is
+ * always Done, and open blockers come from the signals, not the model.
+ * Without signals, no progress judgment is returned.
+ */
+export function parseStory(reply: string, sources: Source[], signals?: Signals): ParsedStory {
   let raw: RawReply;
   try {
     raw = extractJson(reply) as RawReply;
@@ -56,7 +76,42 @@ export function parseStory(reply: string, sources: Source[]): ParsedStory {
     return { title, sentences: sentences.slice(0, MAX_SENTENCES_PER_SECTION) };
   });
 
-  return { ok: true, sections, droppedSentences: dropped };
+  // The judgment is optional: anything wrong with it leaves progress null, never fails the story.
+  let progress: Progress | null = null;
+  if (signals) {
+    const reasons = checkSentences(raw.progress?.reasons, byNumber, MAX_REASONS);
+    const whoToAsk = checkSentences(raw.progress?.whoToAsk, byNumber, MAX_WHO_TO_ASK);
+    dropped += reasons.dropped + whoToAsk.dropped;
+    const said = raw.progress?.verdict;
+    const verdict: Verdict | null = signals.resolved
+      ? 'Done'
+      : typeof said === 'string' && (VERDICTS as readonly string[]).includes(said) && said !== 'Done'
+        ? (said as Verdict)
+        : null;
+    // An unresolved verdict needs at least one sourced reason; Done is a fact from Jira.
+    if (verdict && (verdict === 'Done' || reasons.kept.length > 0)) {
+      progress = { verdict, reasons: reasons.kept, whoToAsk: whoToAsk.kept, openBlockers: signals.openBlockers };
+    }
+  }
+
+  return { ok: true, sections, progress, droppedSentences: dropped };
+}
+
+/** Keeps sentences with text and at least one valid source, up to `max`. */
+function checkSentences(
+  raw: RawSentence[] | undefined,
+  byNumber: Map<number, SourceRef>,
+  max: number,
+): { kept: StorySentence[]; dropped: number } {
+  const kept: StorySentence[] = [];
+  let dropped = 0;
+  for (const sentence of Array.isArray(raw) ? raw : []) {
+    const text = typeof sentence?.text === 'string' ? sentence.text.trim() : '';
+    const refs = resolveSources(sentence?.sources, byNumber);
+    if (text === '' || refs.length === 0) dropped += 1;
+    else kept.push({ text, sources: refs });
+  }
+  return { kept: kept.slice(0, max), dropped: dropped + Math.max(0, kept.length - max) };
 }
 
 /** Maps cited numbers to sources, skipping unknown numbers and repeats. */
