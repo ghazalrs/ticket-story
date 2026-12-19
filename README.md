@@ -63,6 +63,19 @@ Before the first run:
 npm run seed
 ```
 
+## The story
+
+On any ticket, the Ticket Story panel's **Tell the story** button writes a short story of the ticket in five sections: Why it exists, Goal, Decisions, Blockers and risks, and People.
+
+- **What it reads, as you:**
+  - the ticket (with its description and due date) and its parent's description;
+  - up to 50 comments;
+  - linked and child tickets (children come from Teamwork Graph);
+  - the text of linked Confluence pages.
+- **Every sentence links to its source:** a ticket, a comment or a page. Sentences without a valid source are left out.
+- **Model:** `claude-sonnet-5-5` through Forge LLMs, which takes about 2 to 6 seconds. Each press is billed, at roughly 5 cents.
+- **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
+
 ## Installing for judges
 
 The installation link and test instructions will be added here before submission.

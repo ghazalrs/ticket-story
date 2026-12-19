@@ -64,6 +64,8 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    # The story reads the text of linked Confluence pages.
+    - read:page:confluence
     # Teamwork Graph: the object types the probe's query reads.
     - read:graph:issue:jira
     - read:graph:goal:atlassian
