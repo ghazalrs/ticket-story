@@ -36,10 +36,12 @@ forge logs               # read function logs
 
 ## Known risks and fallbacks
 
+Access check results: [platform-access.md](platform-access.md).
+
 | Risk | Fallback |
 |---|---|
-| **Teamwork Graph API is in preview.** Calls run only as the current user, and it should only be installed on test sites. | Follow links with the plain Jira and Confluence APIs, but keep at least one real Teamwork Graph query so the bonus prize still applies. |
-| **Rovo may not be available on a free developer site.** | Build "Ask this ticket" as a chat box in our own panel, using Forge LLMs. Keep the `rovo:agent` module in the manifest for the bonus prize. |
-| **Forge LLMs cost money.** Codegeist gives no credits, and they are not on by default. | Check pricing and enablement on Day 1. Cache every generated story. Keep a template-based story as a backup. |
+| **Teamwork Graph API is in preview.** Calls run only as the current user, and a missing scope silently empties the results. | Checked Dec 19: works on the demo site (parent, children and blockers of a ticket). Use it for related work; look up ticket details with the Jira API, since the graph returns only ids. |
+| **Rovo is not available on the demo site.** Rovo is on the Free plan and chat doesn't appear in Jira or Confluence, so the agent couldn't be tested. | Build "Ask this ticket" as a question box in our own panel, using Forge LLMs. Keep the `rovo:agent` module in the manifest for the bonus prize. |
+| **Forge LLMs cost money.** No free allowance; capped at $1.00 per hour for apps that aren't paid Marketplace apps. | Checked Dec 19: works (`claude-haiku-5-5`). A story costs about 1¢ on Haiku and 5¢ on Sonnet. Cache every generated story. Keep a template-based story as a backup. |
 | **UI resolver time limit.** Generating a story from many comments and pages can be slow. | Generate in an async event consumer, save the result to storage, and show a "generating" state in the panel. |
 | **Demo data.** We need a realistic project. | A seed script creates an entirely fictional project through the REST APIs. No employer content. |
