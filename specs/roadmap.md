@@ -7,12 +7,13 @@ Each phase is specced with `/feature-spec` before it is built. See `mission.md` 
 ## Phase 1: Setup and data
 
 - [x] Forge app scaffolded and installed on a dev site; the Jira issue panel shows the ticket's raw links, comments and linked pages
-- [ ] Seed script creates a fictional demo project: about 15 tickets, about 6 Confluence pages, 4 people, 1 goal
+- [x] Seed script creates a fictional demo project: about 15 tickets, about 6 Confluence pages, 4 people, 1 goal
 - [ ] Access checked: Teamwork Graph API, Rovo on the dev site, Forge LLMs (enablement and cost)
 
 ## Phase 2: The story
 
 - [ ] Panel shows the AI-written story, with a source link for every claim
+  - Note: the data layer reads subtasks but not an epic's child work items. Add children (for example with JQL `parent = <key>`), since an epic's story is mostly its children.
 - [ ] Progress judgment: on track or at risk, with reasons, blockers and who to ask
 - [ ] Stories generated in the background and cached in Forge storage, with a refresh button
 
