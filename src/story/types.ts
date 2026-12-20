@@ -12,7 +12,8 @@
 export type SourceRef =
   | { kind: 'ticket'; key: string }
   | { kind: 'comment'; key: string; commentId: string; author: string; created: string }
-  | { kind: 'page'; title: string; url: string };
+  /** pageId is null when the link had no usable id (then only the title, visible on the ticket, was used). */
+  | { kind: 'page'; title: string; url: string; pageId: string | null };
 
 /** One sentence of the story and the sources it was checked against. */
 export interface StorySentence {
@@ -73,4 +74,14 @@ export interface Story {
   outputTokens: number | null;
   /** How long the model call took, in milliseconds. */
   durationMs: number;
+  /** When the story was written (ISO timestamp). */
+  generatedAt: string;
+}
+
+/** What getStory returns: the story, and whether it came from the shared cache. */
+export interface StoryResult {
+  story: Story;
+  fromCache: boolean;
+  /** Problems with the cache itself (for example storage being unavailable); never saved. */
+  cacheNotes: string[];
 }

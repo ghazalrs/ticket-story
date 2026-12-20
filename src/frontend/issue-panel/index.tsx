@@ -15,7 +15,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Section, TicketData, TicketRef } from '../../types';
-import type { Progress, Story, StorySentence, TicketLink, Verdict } from '../../story/types';
+import type { Progress, Story, StoryResult, StorySentence, TicketLink, Verdict } from '../../story/types';
+import { writtenAgo } from '../../story/cache-rules';
 import { sourceLabel, sourceUrl } from '../../story/links';
 
 // ---- Small helpers ----
@@ -196,7 +197,7 @@ const ProgressView = ({ progress, openBlockers, siteUrl }: { progress: Progress 
 );
 
 /** The progress judgment, then the five story sections; each sentence links to its sources. */
-const StoryView = ({ story, siteUrl }: { story: Story; siteUrl: string }) => (
+const StoryView = ({ story, siteUrl, cacheNotes }: { story: Story; siteUrl: string; cacheNotes: string[] }) => (
   <Stack space="space.200">
     <ProgressView progress={story.progress} openBlockers={story.openBlockers} siteUrl={siteUrl} />
     {story.sections.map((section) => (
@@ -209,55 +210,66 @@ const StoryView = ({ story, siteUrl }: { story: Story; siteUrl: string }) => (
         )}
       </Stack>
     ))}
-    {story.notes.map((note, index) => (
+    {[...story.notes, ...cacheNotes].map((note, index) => (
       <Text key={`note-${index}`} color="color.text.subtlest">
         Note: {note}
       </Text>
     ))}
     <Text color="color.text.subtlest">
-      Written by {story.model} in {(story.durationMs / 1000).toFixed(1)}s from the ticket, its links, comments and pages.
+      Written {writtenAgo(story.generatedAt, new Date())} by {story.model} from the ticket, its links, comments and pages.
       {story.droppedSentences > 0 ? ` ${story.droppedSentences} unsourced sentence(s) were left out.` : ''}
     </Text>
   </Stack>
 );
 
-type StoryState = { status: 'idle' } | { status: 'loading' } | { status: 'done'; result: Section<Story> };
+type StoryState = { status: 'loading' } | { status: 'done'; result: Section<StoryResult> };
 
-/** The "Tell the story" button, and the story or its error once generated. */
+/**
+ * The story. It loads on its own when the panel opens: the resolver serves the
+ * shared cached story when it's fresh, and writes a new one otherwise.
+ * "Rewrite story" asks for a new story even when the cached one is fresh.
+ */
 const StoryPanel = ({ siteUrl }: { siteUrl: string }) => {
-  const [state, setState] = useState<StoryState>({ status: 'idle' });
+  const [state, setState] = useState<StoryState>({ status: 'loading' });
 
-  const tell = () => {
+  const load = (refresh: boolean) => {
     setState({ status: 'loading' });
-    invoke<Section<Story>>('getStory')
-      .then((response) => setState({ status: 'done', result: response as Section<Story> }))
+    invoke<Section<StoryResult>>('getStory', { refresh })
+      .then((response) => setState({ status: 'done', result: response as Section<StoryResult> }))
       .catch((error: unknown) =>
         setState({ status: 'done', result: { ok: false, error: error instanceof Error ? error.message : String(error) } }),
       );
   };
 
-  if (state.status === 'idle') {
+  useEffect(() => load(false), []);
+
+  if (state.status === 'loading') {
+    // A Spinner's label is only for screen readers, so say what's happening in visible text too.
     return (
-      <Stack space="space.100">
-        <Inline>
-          <Button appearance="primary" onClick={tell}>
-            Tell the story
-          </Button>
-        </Inline>
-        <Text color="color.text.subtlest">Writes a short, sourced story of this ticket with AI. Each press is billed.</Text>
-      </Stack>
+      <Inline space="space.100" alignBlock="center">
+        <Spinner label="Loading the story" />
+        <Text color="color.text.subtlest">Loading the story. Writing a new one takes a few seconds.</Text>
+      </Inline>
     );
   }
-  if (state.status === 'loading') return <Spinner label="Writing the story" />;
   if (!state.result.ok) {
     return (
       <SectionMessage appearance="error" title="Couldn't write the story">
         <Text>{state.result.error}</Text>
-        <Button onClick={tell}>Try again</Button>
+        <Button onClick={() => load(false)}>Try again</Button>
       </SectionMessage>
     );
   }
-  return <StoryView story={state.result.value} siteUrl={siteUrl} />;
+  const { story, cacheNotes } = state.result.value;
+  return (
+    <Stack space="space.150">
+      <StoryView story={story} siteUrl={siteUrl} cacheNotes={cacheNotes} />
+      <Inline>
+        {/* Not called "Refresh": that reads like reloading the page, but this always writes (and bills) a new story. */}
+        <Button onClick={() => load(true)}>Rewrite story</Button>
+      </Inline>
+    </Stack>
+  );
 };
 
 // ---- The panel ----

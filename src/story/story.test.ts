@@ -31,7 +31,7 @@ const input: StoryInput = {
     resolvedAt: null,
   },
   related: [{ relationship: 'is blocked by', key: 'WHD-3', summary: 'Add delivery attempts table', status: 'Done', done: true }],
-  pages: [{ title: 'Decision: webhook retry policy', url: 'https://site/wiki/spaces/QENG/pages/42/Decision', text: 'We retry 3 times.' }],
+  pages: [{ title: 'Decision: webhook retry policy', url: 'https://site/wiki/spaces/QENG/pages/42/Decision', pageId: '42', text: 'We retry 3 times.' }],
   comments: [
     { id: '100', author: 'Maya', created: '2026-12-03T09:00:00.000+0000', text: 'Decided: 3 retries.' },
     { id: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000', text: 'v3 lands Jan 12, so this is at risk.' },
@@ -75,8 +75,8 @@ describe('buildSources', () => {
     const many = buildSources({
       ...input,
       pages: [
-        { title: 'Long', url: 'u1', text: 'x'.repeat(MAX_PAGE_CHARS + 10) },
-        { title: 'Locked', url: 'u2', text: null },
+        { title: 'Long', url: 'u1', pageId: '1', text: 'x'.repeat(MAX_PAGE_CHARS + 10) },
+        { title: 'Locked', url: 'u2', pageId: null, text: null },
       ],
       comments: Array.from({ length: MAX_COMMENTS + 5 }, (_, i) => ({
         id: String(i),
@@ -177,7 +177,7 @@ describe('source links', () => {
     expect(sourceUrl({ kind: 'ticket', key: 'WHD-3' }, site)).toBe(`${site}/browse/WHD-3`);
     expect(sourceLabel(comment)).toBe('Maya, Dec 18');
     expect(sourceUrl(comment, site)).toBe(`${site}/browse/WHD-1?focusedCommentId=100`);
-    const page = { kind: 'page' as const, title: 'Decision: webhook retry policy', url: 'https://x/wiki/p/1' };
+    const page = { kind: 'page' as const, title: 'Decision: webhook retry policy', url: 'https://x/wiki/p/1', pageId: '1' };
     expect(sourceLabel(page)).toBe('Decision: webhook retry policy');
     expect(sourceUrl(page, site)).toBe('https://x/wiki/p/1');
   });

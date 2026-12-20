@@ -69,6 +69,8 @@ permissions:
     # Teamwork Graph: the object types the probe's query reads.
     - read:graph:issue:jira
     - read:graph:goal:atlassian
+    # Forge Key-Value Store: the shared cache of generated stories.
+    - storage:app
 app:
   runtime:
     name: nodejs26.x

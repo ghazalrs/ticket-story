@@ -1,8 +1,8 @@
 import Resolver from '@forge/resolver';
 import { fetchTicket } from '../jira/client';
 import { mapTicket } from '../jira/map';
-import { generateStory } from '../story/generate';
-import type { Story } from '../story/types';
+import { getStoryForViewer } from '../story/service';
+import type { StoryResult } from '../story/types';
 import type { Section, TicketData } from '../types';
 
 // Resolvers are backend functions the panel calls with `invoke` from @forge/bridge.
@@ -31,7 +31,7 @@ resolver.define('getTicketData', async ({ context }): Promise<Section<TicketData
  * only calls it when the user presses "Tell the story".
  * Like getTicketData, the key comes from the context, not the payload.
  */
-resolver.define('getStory', async ({ context }): Promise<Section<Story>> => {
+resolver.define('getStory', async ({ payload, context }): Promise<Section<StoryResult>> => {
   const issueKey: unknown = context.extension?.issue?.key;
   if (typeof issueKey !== 'string' || issueKey === '') {
     return { ok: false, error: 'This panel is not open on a Jira ticket.' };
@@ -40,7 +40,9 @@ resolver.define('getStory', async ({ context }): Promise<Section<Story>> => {
   if (typeof cloudId !== 'string' || cloudId === '') {
     return { ok: false, error: 'No cloudId in the Forge context.' };
   }
-  return generateStory(issueKey, cloudId);
+  // payload.refresh is true when the user pressed Refresh.
+  const refresh = (payload as { refresh?: unknown } | undefined)?.refresh === true;
+  return getStoryForViewer(issueKey, cloudId, refresh);
 });
 
 export const handler = resolver.getDefinitions();

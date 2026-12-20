@@ -1,6 +1,6 @@
 // Writes the story: gather the context, ask Forge LLMs, check the reply.
-// Each call is billed (about 5 cents on Sonnet), so the panel only calls it
-// when the user presses "Tell the story".
+// Each call is billed (about 5 cents on Sonnet), so it is only called through
+// service.ts, which serves the shared cached story whenever it can.
 
 import { chat } from '@forge/llm';
 import { gatherStoryInput } from './gather';
@@ -57,6 +57,7 @@ export async function generateStory(issueKey: string, cloudId: string): Promise<
       inputTokens: usage?.input_tokens ?? null,
       outputTokens: usage?.output_tokens ?? null,
       durationMs,
+      generatedAt: new Date().toISOString(),
     },
   };
 }
