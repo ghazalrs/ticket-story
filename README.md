@@ -82,6 +82,18 @@ On any ticket, the Ticket Story panel shows a progress judgment (with blockers, 
 - **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment and page it cites. Someone who can't gets a story written from their own access, and it isn't saved. `forge logs` shows one line per request with the decision, never the story text.
 - **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
 
+## Ask this ticket
+
+Under the story, the panel has an **Ask this ticket** box.
+- **How it answers:** it uses the same sources as the story, read as you, and gives up to three short sentences, each linked to its sources.
+- **No answer:** if the ticket doesn't answer the question, it says "Couldn't find the answer to your question in this ticket."
+- **Cost:** answers aren't saved, and each question costs about 3 to 5 cents in Forge LLMs.
+
+**Rovo:** the **Ticket Story** agent answers the same kind of question in Rovo chat.
+- It calls the `get-ticket-sources` action, which returns the same numbered sources with labels and links, and it cites every fact as a link.
+- It uses Rovo's own model, so it adds no Forge LLM cost.
+- It needs Rovo chat on the site; it couldn't be tested on the demo site, where Rovo chat isn't available.
+
 ## Installing for judges
 
 The installation link and test instructions will be added here before submission.

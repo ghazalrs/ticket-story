@@ -22,7 +22,8 @@ export type ParsedStory =
   | { ok: true; sections: StorySection[]; progress: Progress | null; droppedSentences: number }
   | { ok: false; error: string };
 
-type RawSentence = { text?: unknown; sources?: unknown };
+/** One sentence as the model wrote it; checked before use. Shared with ask/answer.ts. */
+export type RawSentence = { text?: unknown; sources?: unknown };
 
 /** The JSON we asked for; everything is optional because the model may not comply. */
 interface RawReply {
@@ -34,7 +35,7 @@ interface RawReply {
  * Pulls the JSON object out of the reply. Models sometimes wrap it in a code
  * fence or add a line before it, so we take the outermost {...}.
  */
-function extractJson(reply: string): unknown {
+export function extractJson(reply: string): unknown {
   const start = reply.indexOf('{');
   const end = reply.lastIndexOf('}');
   if (start === -1 || end <= start) throw new Error('no JSON object in the reply');
@@ -109,8 +110,8 @@ export function guessesPronouns(text: string): boolean {
   return GENDERED_PRONOUN.test(text);
 }
 
-/** Keeps sentences with text and at least one valid source, up to `max`. */
-function checkSentences(
+/** Keeps sentences with text, at least one valid source and no guessed pronouns, up to `max`. */
+export function checkSentences(
   raw: RawSentence[] | undefined,
   byNumber: Map<number, SourceRef>,
   max: number,

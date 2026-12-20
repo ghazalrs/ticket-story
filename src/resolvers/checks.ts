@@ -1,7 +1,7 @@
 import Resolver from '@forge/resolver';
 import { runLlmProbe, type LlmProbeResult } from '../probes/llm';
 import { runTeamworkGraphProbe, type GraphProbeResult } from '../probes/teamwork-graph';
-import { normalizeIssueKey } from '../rovo/get-ticket-data';
+import { normalizeIssueKey } from '../rovo/sources';
 
 // Backend for the "Ticket Story checks" admin page. Each resolver runs one
 // probe and returns its result for the page to show. The page is a

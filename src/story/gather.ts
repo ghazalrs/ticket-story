@@ -75,7 +75,7 @@ async function jiraJson<T>(path: ReturnType<typeof route>, init?: { method: stri
   return (await response.json()) as T;
 }
 
-export async function gatherStoryInput(issueKey: string, cloudId: string): Promise<Gathered> {
+export async function gatherStoryInput(issueKey: string, cloudId: string | null): Promise<Gathered> {
   const notes: string[] = [];
 
   let issue: StoryIssue;
@@ -94,7 +94,8 @@ export async function gatherStoryInput(issueKey: string, cloudId: string): Promi
       notes.push(`Linked pages couldn't be read (${message(error)}).`);
       return [];
     }),
-    fetchChildren(cloudId, issue.id).catch((error) => {
+    // No cloud id (possible in a Rovo action): skip Teamwork Graph; the caller notes it.
+    (cloudId ? fetchChildren(cloudId, issue.id) : Promise.resolve([])).catch((error) => {
       notes.push(`Child work items couldn't be read (${message(error)}).`);
       return [];
     }),
