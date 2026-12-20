@@ -10,7 +10,7 @@ import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import type { Section } from '../types';
 import { accessFailures } from './access';
-import { CACHE_TTL_DAYS, cacheKey, decide, isStale, refsToCheck, type CachedStory } from './cache-rules';
+import { CACHE_TTL_DAYS, cacheKey, decide, hasCurrentShape, isStale, refsToCheck, type CachedStory } from './cache-rules';
 import { generateStory } from './generate';
 import type { StoryResult } from './types';
 
@@ -40,6 +40,12 @@ export async function getStoryForViewer(issueKey: string, cloudId: string, refre
   } catch (error) {
     console.log(JSON.stringify({ event: 'cacheReadFailed', issueId: issue.id, error: message(error) }));
     cacheNotes.push(`The saved story couldn't be read (${message(error)}), so a new one was written.`);
+  }
+
+  // A saved story in an older or unexpected shape is treated as missing, so it gets rewritten.
+  if (cached && !hasCurrentShape(cached.story)) {
+    console.log(JSON.stringify({ event: 'cacheShapeMismatch', issueId: issue.id, key }));
+    cached = undefined;
   }
 
   const now = new Date();

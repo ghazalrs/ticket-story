@@ -11,6 +11,7 @@ import {
   MAX_WHO_TO_ASK,
   SECTION_TITLES,
   VERDICTS,
+  type PersonToAsk,
   type Progress,
   type SourceRef,
   type StorySection,
@@ -25,10 +26,13 @@ export type ParsedStory =
 /** One sentence as the model wrote it; checked before use. Shared with ask/answer.ts. */
 export type RawSentence = { text?: unknown; sources?: unknown };
 
+/** One "who to ask" item as the model wrote it: a sentence plus the person's name. */
+type RawPerson = RawSentence & { name?: unknown };
+
 /** The JSON we asked for; everything is optional because the model may not comply. */
 interface RawReply {
   sections?: Array<{ title?: unknown; sentences?: RawSentence[] }>;
-  progress?: { verdict?: unknown; reasons?: RawSentence[]; whoToAsk?: RawSentence[] } | null;
+  progress?: { verdict?: unknown; reasons?: RawSentence[]; whoToAsk?: RawPerson[] } | null;
 }
 
 /**
@@ -82,7 +86,7 @@ export function parseStory(reply: string, sources: Source[], signals?: Signals):
   let progress: Progress | null = null;
   if (signals) {
     const reasons = checkSentences(raw.progress?.reasons, byNumber, MAX_REASONS);
-    const whoToAsk = checkSentences(raw.progress?.whoToAsk, byNumber, MAX_WHO_TO_ASK);
+    const whoToAsk = checkPeople(raw.progress?.whoToAsk, sources, MAX_WHO_TO_ASK);
     dropped += reasons.dropped + whoToAsk.dropped;
     const said = raw.progress?.verdict;
     const verdict: Verdict | null = signals.resolved
@@ -123,6 +127,34 @@ export function checkSentences(
     const refs = resolveSources(sentence?.sources, byNumber);
     if (text === '' || refs.length === 0 || guessesPronouns(text)) dropped += 1;
     else kept.push({ text, sources: refs });
+  }
+  return { kept: kept.slice(0, max), dropped: dropped + Math.max(0, kept.length - max) };
+}
+
+/**
+ * Checks "who to ask" items. Each keeps the sentence rules (text, at least one
+ * valid source, no guessed pronouns) and also needs a name that appears in the
+ * heading or text of one of its cited sources, so the model can't invent a
+ * person or point at the wrong one. Unit-tested.
+ */
+export function checkPeople(
+  raw: RawPerson[] | undefined,
+  sources: Source[],
+  max: number,
+): { kept: PersonToAsk[]; dropped: number } {
+  const byNumber = new Map(sources.map((source) => [source.n, source.ref]));
+  // Lowercased heading and body per source number, for the name check.
+  const textByNumber = new Map(sources.map((source) => [source.n, `${source.heading}\n${source.body}`.toLowerCase()]));
+  const kept: PersonToAsk[] = [];
+  let dropped = 0;
+  for (const person of Array.isArray(raw) ? raw : []) {
+    const name = typeof person?.name === 'string' ? person.name.trim() : '';
+    const text = typeof person?.text === 'string' ? person.text.trim() : '';
+    const refs = resolveSources(person?.sources, byNumber);
+    const cited = Array.isArray(person?.sources) ? person.sources.map((value) => Number(value)) : [];
+    const named = name !== '' && cited.some((n) => textByNumber.get(n)?.includes(name.toLowerCase()));
+    if (text === '' || refs.length === 0 || !named || guessesPronouns(text)) dropped += 1;
+    else kept.push({ name, text, sources: refs });
   }
   return { kept: kept.slice(0, max), dropped: dropped + Math.max(0, kept.length - max) };
 }

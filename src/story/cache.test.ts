@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheKey, decide, isStale, refsToCheck, writtenAgo, type CachedStory } from './cache-rules';
+import { cacheKey, decide, hasCurrentShape, isStale, refsToCheck, writtenAgo, type CachedStory } from './cache-rules';
 import { SECTION_TITLES, type Story } from './types';
 
 const NOW = new Date('2026-12-19T15:00:00.000Z');
@@ -10,9 +10,10 @@ const story: Story = {
   progress: {
     verdict: 'At risk',
     reasons: [{ text: 'v3 lands Jan 12.', sources: [{ kind: 'page', title: 'v3', url: 'u', pageId: '7' }] }],
-    whoToAsk: [{ text: 'Ask Alex.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Alex', created: UPDATED, text: 'Happy to pair.' }] }],
+    whoToAsk: [{ name: 'Alex', text: 'pairing on v3',  sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Alex', created: UPDATED, text: 'Happy to pair.' }] }],
     openBlockers: [],
   },
+  dates: { dueDate: '2027-01-15', daysLeft: 27, resolvedOn: null, daysLateAtResolution: null },
   openBlockers: [{ key: 'WHD-8', summary: 'Adapt payloads', status: 'To Do' }],
   sections: SECTION_TITLES.map((title) => ({
     title,
@@ -35,7 +36,7 @@ const story: Story = {
 const cached: CachedStory = { story, ticketUpdated: UPDATED };
 
 describe('cacheKey', () => {
-  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v3:10000'));
+  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v4:10000'));
 });
 
 describe('isStale', () => {
@@ -91,4 +92,18 @@ describe('writtenAgo', () => {
     expect(writtenAgo('2026-12-19T12:00:00.000Z', NOW)).toBe('3 hours ago');
     expect(writtenAgo('2026-12-17T15:00:00.000Z', NOW)).toBe('2 days ago');
   });
+});
+
+describe('hasCurrentShape', () => {
+  it('accepts a story with dates and named people', () => expect(hasCurrentShape(story)).toBe(true));
+
+  it('rejects older shapes and junk', () => {
+    const { dates: _dates, ...noDates } = story;
+    expect(hasCurrentShape(noDates)).toBe(false);
+    const unnamed = { ...story, progress: { ...story.progress!, whoToAsk: [{ text: 'Ask Alex.', sources: [] }] } };
+    expect(hasCurrentShape(unnamed)).toBe(false);
+    for (const junk of [null, undefined, 'story', 42]) expect(hasCurrentShape(junk)).toBe(false);
+  });
+
+  it('accepts a story without a judgment', () => expect(hasCurrentShape({ ...story, progress: null })).toBe(true));
 });

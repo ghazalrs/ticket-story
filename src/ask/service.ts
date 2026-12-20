@@ -7,12 +7,16 @@ import { gatherStoryInput } from '../story/gather';
 import { askModel, type ModelReply } from '../story/model';
 import { computeSignals } from '../story/signals';
 import { buildSources } from '../story/sources';
-import type { StorySentence } from '../story/types';
+import type { SourceRef } from '../story/types';
 import { ASK_SYSTEM_PROMPT, buildAskPrompt, parseAnswer, validateQuestion } from './answer';
 
-/** What the panel gets back: the checked sentences (empty means "couldn't find the answer"). */
+/**
+ * What the panel gets back: the checked sentences (empty means "couldn't find
+ * the answer") and the sources for the whole answer, shown once under it.
+ */
 export interface Answer {
-  sentences: StorySentence[];
+  sentences: string[];
+  sources: SourceRef[];
 }
 
 export async function answerQuestion(issueKey: string, cloudId: string, rawQuestion: unknown): Promise<Section<Answer>> {
@@ -39,11 +43,12 @@ export async function answerQuestion(issueKey: string, cloudId: string, rawQuest
       event: 'questionAnswered',
       issueKey,
       sentences: parsed.sentences.length,
+      sources: parsed.sources.length,
       droppedSentences: parsed.droppedSentences,
       inputTokens: reply.inputTokens,
       outputTokens: reply.outputTokens,
       durationMs: reply.durationMs,
     }),
   );
-  return { ok: true, value: { sentences: parsed.sentences } };
+  return { ok: true, value: { sentences: parsed.sentences, sources: parsed.sources } };
 }

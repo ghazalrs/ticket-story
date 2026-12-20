@@ -32,6 +32,13 @@ export async function generateStory(issueKey: string, cloudId: string): Promise<
     ok: true,
     value: {
       progress: parsed.progress,
+      // Copied from the signals so the panel can show the date line without any date math of its own.
+      dates: {
+        dueDate: signals.dueDate,
+        daysLeft: signals.daysLeft,
+        resolvedOn: signals.resolvedOn,
+        daysLateAtResolution: signals.daysLateAtResolution,
+      },
       openBlockers: signals.openBlockers,
       sections: parsed.sections,
       droppedSentences: parsed.droppedSentences,

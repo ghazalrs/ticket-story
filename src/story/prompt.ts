@@ -36,11 +36,16 @@ Also judge the ticket's progress. One source holds "Progress signals" computed b
   - "Blocked": work cannot continue now because of an open blocker or a stated dependency.
   - "At risk": it can continue, but the sources show a threat to the due date or the goal (a dependency landing close to the due date, open bugs, a handover, little time left).
   - "On track": none of the above.
-- "reasons": up to ${MAX_REASONS} sentences explaining the verdict, each with sources.
-- "whoToAsk": up to ${MAX_WHO_TO_ASK} sentences, each naming a person from the sources and why to ask them (what they own, decided or know), with sources.
+- "reasons": up to ${MAX_REASONS} sentences explaining the verdict, each with sources, the most important first.
+  - The panel already shows the due date, days left (or how early or late it finished) and the number of open blockers right above the first reason. So the first reason must add something those figures don't: the cause, the risk or what is left to do. Never make it only a restatement of dates, days left or blocker counts.
+  - For "Done", if the sources give nothing beyond those figures, return no reasons rather than repeating them. Every other verdict needs at least one reason, so say what makes it on track, at risk or blocked (for example a finished dependency or the work still open).
+- "whoToAsk": up to ${MAX_WHO_TO_ASK} people to ask, each with:
+  - "name": the person's name exactly as a cited source writes it;
+  - "text": what to ask them about, as a short phrase of under 12 words that doesn't repeat their name (what they own, decided or know), for example "the retry policy and the re-signing bug";
+  - "sources": the sources that show it.
 
 - Reply with JSON only, no other text, in exactly this shape:
-{"progress":{"verdict":"At risk","reasons":[{"text":"...","sources":[2,7]}],"whoToAsk":[{"text":"...","sources":[1]}]},
+{"progress":{"verdict":"At risk","reasons":[{"text":"...","sources":[2,7]}],"whoToAsk":[{"name":"...","text":"...","sources":[1]}]},
  "sections":[{"title":"Why it exists","sentences":[{"text":"...","sources":[1,4]}]}]}`;
 
 /** The user message: every source in a numbered block. Unit-tested. */

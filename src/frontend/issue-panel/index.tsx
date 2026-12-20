@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import ForgeReconciler, {
+  Box,
   Button,
   Heading,
+  Icon,
   Inline,
-  Link,
   LinkButton,
   Lozenge,
   Modal,
@@ -12,22 +13,74 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
+  Pressable,
   SectionMessage,
   Spinner,
   Stack,
   Strong,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
   Textfield,
   useProductContext,
+  xcss,
   type LozengeProps,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke, router } from '@forge/bridge';
 import type { Section } from '../../types';
-import type { Progress, SourceRef, Story, StoryResult, StorySentence, TicketLink, Verdict } from '../../story/types';
+import type {
+  PersonToAsk,
+  Progress,
+  SourceRef,
+  Story,
+  StoryResult,
+  StorySentence,
+  TicketLink,
+  Verdict,
+} from '../../story/types';
 import { writtenAgo } from '../../story/cache-rules';
 import { MAX_QUESTION_CHARS, NO_ANSWER } from '../../ask/answer';
 import type { Answer } from '../../ask/service';
 import { sourceLabel, sourceUrl } from '../../story/links';
+import { datesLine, groupBySources, initials } from '../../story/summary';
+
+// The panel's layout (specs/2026-12-20-ui-polish.md):
+//
+//   ┌ Verdict card ───────────────────────────────┐  always visible: verdict, date line, first reason
+//   └─────────────────────────────────────────────┘
+//   [ Progress ] [ Story ] [ Ask ]                    tabs keep the panel short
+//   …the selected tab…
+//   Written 16 hours ago                   Rewrite    footer
+//
+// Every model-written sentence is followed by "source chips": small buttons
+// with an icon that open the ticket, page or comment it came from.
+
+// ---- Styles ----
+// UI Kit has no CSS; `xcss` takes design tokens for the few things Box props can't set.
+
+/** A tab panel lays its content out in a row, so each panel's box must ask for the full width. */
+const tabPanelStyle = xcss({ width: '100%' });
+
+/** A source chip: a thin rounded border, and a grey wash on hover so it reads as clickable. */
+const chipStyle = xcss({
+  borderWidth: '1px',
+  borderStyle: 'solid',
+  borderColor: 'color.border',
+  borderRadius: '4px',
+  ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' },
+});
+
+/** Rounded corners for the verdict card and the answer box. */
+const cardStyle = xcss({ borderRadius: '8px' });
+
+/**
+ * A round 24px avatar with initials (UI Kit has no avatar for names without an account id).
+ * Box can't be a flex container, so the letters are centered by an Inline across the width
+ * and by padding from above and below (small text is 16px tall: 4 + 16 + 4 = 24).
+ */
+const avatarStyle = xcss({ width: '24px', minWidth: '24px', borderRadius: '12px' });
 
 // ---- Small helpers ----
 
@@ -39,20 +92,29 @@ function statusAppearance(status: string): LozengeProps['appearance'] {
   return 'default';
 }
 
-// ---- The story ----
+/** "Dec 19, 2026" in the viewer's locale, or the raw value if it isn't a date. */
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
 
-/** Shown for a section the sources say nothing about. */
-const NOTHING_SAID = 'Nothing in the ticket or its pages says this.';
+/** A small heading above a group of lines, such as "Who to ask" or "Decisions" (14px, a step above the body's weight). */
+const Label = ({ children }: { children: string }) => (
+  <Heading size="xsmall" as="h4">
+    {children}
+  </Heading>
+);
 
-/** One model-written sentence, followed by a link to each of its sources. */
+// ---- Sources ----
+
 /** A comment source, the kind the panel opens in its own window. */
 type CommentRef = Extract<SourceRef, { kind: 'comment' }>;
 
 /**
- * What every sourced sentence needs, shared through React context instead of
- * being passed down through each component:
+ * What every source chip needs, shared through React context instead of being
+ * passed down through each component:
  *   - siteUrl builds links to tickets and comments;
- *   - currentKey is the ticket the panel is on: links to it are hidden, since the reader is already there;
+ *   - currentKey is the ticket the panel is on: chips for it are hidden, since the reader is already there;
  *   - openComment shows a cited comment in the panel's window.
  */
 interface Sources {
@@ -62,40 +124,67 @@ interface Sources {
 }
 const SourcesContext = createContext<Sources>({ siteUrl: '', currentKey: '', openComment: () => undefined });
 
+/** The icon on each kind of chip. */
+const CHIP_ICON = { ticket: 'issue', comment: 'comment', page: 'page' } as const;
+
 /**
- * One model-written sentence, followed by its sources (at most two; see
- * MAX_SOURCES_PER_SENTENCE). Tickets and pages are links that open in a new
- * tab. Comments open in a window inside the panel instead: a link would open
- * this same ticket in a new tab, where Jira scrolls to the comment and then our
- * panel loads and pushes it out of view. UI Kit's Link can't run code on click,
- * so comments are a LinkButton (which UI Kit draws grey, not as a blue link).
+ * One source as a small bordered chip with an icon and a short label ("Maya, Dec 18", a page title, "WHD-2").
+ * All three kinds look the same:
+ *   - tickets and pages open in a new tab through `router.open` (UI Kit's Link and LinkButton can't show an icon);
+ *   - comments open in a window inside the panel, because a comment link would open this same ticket, where
+ *     Jira scrolls to the comment and then our panel loads and pushes it out of view.
  */
-const SourcedSentence = ({ sentence }: { sentence: StorySentence }) => {
-  const { siteUrl, currentKey, openComment } = useContext(SourcesContext);
-  const shown = sentence.sources.filter((ref) => !(ref.kind === 'ticket' && ref.key === currentKey));
+const SourceChip = ({ source }: { source: SourceRef }) => {
+  const { siteUrl, openComment } = useContext(SourcesContext);
+  const open = () => {
+    if (source.kind === 'comment') openComment(source);
+    // router.open can be refused (for example by a pop-up blocker); there's nothing useful to show then.
+    else router.open(sourceUrl(source, siteUrl)).catch(() => undefined);
+  };
+  // Pressable is UI Kit's primitive for custom buttons. Unlike Button (fixed 14px text, 24px tall),
+  // it lets the chip use small text and a small icon, so it's about 22px tall and sits lighter
+  // under a sentence. It still takes a click handler, so comments can open the panel's window.
   return (
-    <Inline space="space.075" alignBlock="baseline" shouldWrap>
-      <Text>{sentence.text}</Text>
-      {shown.map((ref, refIndex) =>
-        ref.kind === 'comment' ? (
-          <LinkButton key={refIndex} appearance="link" spacing="none" onClick={() => openComment(ref)}>
-            [{sourceLabel(ref)}]
-          </LinkButton>
-        ) : (
-          <Link key={refIndex} href={sourceUrl(ref, siteUrl)} openNewTab>
-            [{sourceLabel(ref)}]
-          </Link>
-        ),
-      )}
-    </Inline>
+    <Pressable
+      onClick={open}
+      backgroundColor="color.background.neutral.subtle"
+      paddingInline="space.075"
+      paddingBlock="space.025"
+      xcss={chipStyle}
+    >
+      <Inline space="space.050" alignBlock="center">
+        <Icon glyph={CHIP_ICON[source.kind]} size="small" label="" color="color.text.subtle" />
+        <Text size="small" color="color.text.subtle">
+          {sourceLabel(source)}
+        </Text>
+      </Inline>
+    </Pressable>
   );
 };
 
-/** "Dec 19, 2026" in the viewer's locale, or the raw value if it isn't a date. */
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
-}
+/** The chips for one sentence, leaving out the ticket the panel is on. */
+const SourceChips = ({ sources }: { sources: SourceRef[] }) => {
+  const { currentKey } = useContext(SourcesContext);
+  const shown = sources.filter((ref) => !(ref.kind === 'ticket' && ref.key === currentKey));
+  return (
+    <>
+      {shown.map((ref, index) => (
+        <SourceChip key={index} source={ref} />
+      ))}
+    </>
+  );
+};
+
+/**
+ * One model-written sentence followed by its chips. The row wraps, so the chips
+ * sit beside a short sentence and move under a long one.
+ */
+const SourcedSentence = ({ sentence }: { sentence: StorySentence }) => (
+  <Inline space="space.075" rowSpace="space.050" alignBlock="center" shouldWrap>
+    <Text>{sentence.text}</Text>
+    <SourceChips sources={sentence.sources} />
+  </Inline>
+);
 
 /** The cited comment in a window: author and date, the full text, and a link to it in Jira. */
 const CommentWindow = ({
@@ -128,7 +217,7 @@ const CommentWindow = ({
           Open in Jira
         </LinkButton>
         {/* The window must focus something when it opens (UI Kit can't focus the window itself), so it focuses
-            Close: Esc or Enter closes it, the usual pattern in Atlassian dialogs. Safari draws a ring around it. */}
+            Close: Esc or Enter closes it, the usual pattern in Atlassian dialogs. */}
         <Button appearance="primary" autoFocus onClick={onClose}>
           Close
         </Button>
@@ -137,139 +226,162 @@ const CommentWindow = ({
   </Modal>
 );
 
-/** Lozenge colors per verdict: green, yellow, red, grey. */
-const VERDICT_APPEARANCE: Record<Verdict, LozengeProps['appearance']> = {
-  'On track': 'success',
-  'At risk': 'moved',
-  Blocked: 'removed',
-  Done: 'default',
+// ---- The verdict card ----
+
+/** Each verdict's lozenge, card tint and date-line color: green, yellow, red, grey. */
+const VERDICT_STYLE: Record<
+  Verdict,
+  {
+    lozenge: LozengeProps['appearance'];
+    background: 'color.background.success.subtler' | 'color.background.warning.subtler' | 'color.background.danger.subtler' | 'color.background.neutral';
+    text: 'color.text.success' | 'color.text.warning' | 'color.text.danger' | 'color.text.subtle';
+  }
+> = {
+  'On track': { lozenge: 'success', background: 'color.background.success.subtler', text: 'color.text.success' },
+  'At risk': { lozenge: 'moved', background: 'color.background.warning.subtler', text: 'color.text.warning' },
+  Blocked: { lozenge: 'removed', background: 'color.background.danger.subtler', text: 'color.text.danger' },
+  Done: { lozenge: 'default', background: 'color.background.neutral', text: 'color.text.subtle' },
 };
 
 /** Shown when the model gave no usable, sourced judgment. */
 const NO_JUDGMENT = 'Not enough in the ticket or its pages to judge progress.';
 
-/** "Open blockers: WHD-8 (To Do), …", from the app's own signals. */
-const OpenBlockers = ({ blockers, siteUrl }: { blockers: TicketLink[]; siteUrl: string }) => (
-  <Inline space="space.075" alignBlock="baseline" shouldWrap>
-    <Text>Open blockers:</Text>
-    {blockers.length === 0 ? <Text>none</Text> : null}
-    {blockers.map((blocker) => (
-      <Inline key={blocker.key} space="space.050" alignBlock="baseline">
-        <Link href={`${siteUrl}/browse/${blocker.key}`} openNewTab>
-          {blocker.key}
-        </Link>
-        <Text>{blocker.summary}</Text>
-        <Lozenge appearance={statusAppearance(blocker.status)}>{blocker.status}</Lozenge>
-      </Inline>
-    ))}
-  </Inline>
-);
-
-/** The progress judgment: verdict, reasons, open blockers and who to ask. */
-const ProgressView = ({
-  progress,
-  openBlockers,
-  siteUrl,
-}: {
-  progress: Progress | null;
-  openBlockers: TicketLink[];
-  siteUrl: string;
-}) => (
-  <Stack space="space.075">
-    <Inline space="space.100" alignBlock="center">
-      <Heading size="xsmall">Progress</Heading>
-      {progress ? (
-        <Lozenge appearance={VERDICT_APPEARANCE[progress.verdict]} isBold>
-          {progress.verdict}
-        </Lozenge>
-      ) : null}
-    </Inline>
-    {progress ? (
-      progress.reasons.map((sentence, index) => <SourcedSentence key={index} sentence={sentence} />)
-    ) : (
-      <Text color="color.text.subtlest">{NO_JUDGMENT}</Text>
-    )}
-    <OpenBlockers blockers={openBlockers} siteUrl={siteUrl} />
-    {progress && progress.whoToAsk.length > 0 ? (
-      <Stack space="space.050">
-        <Strong>Who to ask</Strong>
-        {progress.whoToAsk.map((sentence, index) => (
-          <SourcedSentence key={index} sentence={sentence} />
-        ))}
-      </Stack>
-    ) : null}
-  </Stack>
-);
-
-/** The progress judgment, then the five story sections; each sentence links to its sources. */
-const StoryView = ({
-  story,
-  siteUrl,
-  currentKey,
-  cacheNotes,
-  onRewrite,
-}: {
-  story: Story;
-  siteUrl: string;
-  currentKey: string;
-  cacheNotes: string[];
-  onRewrite: () => void;
-}) => {
-  // The comment shown in the window, or null when the window is closed.
-  const [openComment, setOpenComment] = useState<CommentRef | null>(null);
+/**
+ * The summary that stays visible above the tabs: the verdict, the app's date
+ * line (never model text) and the most important reason with its chips.
+ * Without a judgment it's grey and says so, but still shows the dates.
+ */
+const VerdictCard = ({ story }: { story: Story }) => {
+  const { progress } = story;
+  const style = progress ? VERDICT_STYLE[progress.verdict] : VERDICT_STYLE.Done;
+  const line = datesLine(story.dates, story.openBlockers);
   return (
-    <SourcesContext.Provider value={{ siteUrl, currentKey, openComment: setOpenComment }}>
-      <Stack space="space.200">
-        <ModalTransition>
-          {openComment ? (
-            <CommentWindow comment={openComment} siteUrl={siteUrl} onClose={() => setOpenComment(null)} />
+    <Box backgroundColor={style.background} padding="space.150" xcss={cardStyle}>
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          {progress ? (
+            <Lozenge appearance={style.lozenge} isBold>
+              {progress.verdict}
+            </Lozenge>
           ) : null}
-        </ModalTransition>
-        <ProgressView progress={story.progress} openBlockers={story.openBlockers} siteUrl={siteUrl} />
-        {story.sections.map((section) => (
-          <Stack key={section.title} space="space.075">
-            <Heading size="xsmall">{section.title}</Heading>
-            {section.sentences.length === 0 ? (
-              <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
-            ) : (
-              section.sentences.map((sentence, index) => <SourcedSentence key={index} sentence={sentence} />)
-            )}
-          </Stack>
-        ))}
-        {[...story.notes, ...cacheNotes].map((note, index) => (
-          <Text key={`note-${index}`} color="color.text.subtlest">
-            Note: {note}
+          <Text weight="semibold" color={style.text}>
+            {line}
           </Text>
-        ))}
-        {/* One quiet line: how fresh the story is, and a small button to write a new one.
-        The model, token counts and dropped sentences go to the logs instead (see story/service.ts). */}
-        <Inline space="space.075" alignBlock="center">
-          <Text color="color.text.subtlest">Written {writtenAgo(story.generatedAt, new Date())} ·</Text>
-          {/* Not called "Refresh": that reads like reloading the page, but this always writes (and bills) a new story. */}
-          <Button appearance="subtle" spacing="compact" onClick={onRewrite}>
-            Rewrite
-          </Button>
         </Inline>
-        {/* Inside the provider, so answer sentences get the same links and comment window. */}
-        <AskBox />
+        {progress && progress.reasons.length > 0 ? (
+          <SourcedSentence sentence={progress.reasons[0]} />
+        ) : progress ? null : (
+          <Text color="color.text.subtle">{NO_JUDGMENT}</Text>
+        )}
       </Stack>
-    </SourcesContext.Provider>
+    </Box>
   );
 };
 
-// ---- Ask this ticket ----
+// ---- Progress tab ----
+
+/** One open blocker: a chip for the ticket, its summary and its status. */
+const BlockerRow = ({ blocker }: { blocker: TicketLink }) => (
+  <Inline space="space.075" rowSpace="space.050" alignBlock="center" shouldWrap>
+    <SourceChip source={{ kind: 'ticket', key: blocker.key }} />
+    <Text>{blocker.summary}</Text>
+    <Lozenge appearance={statusAppearance(blocker.status)}>{blocker.status}</Lozenge>
+  </Inline>
+);
+
+/** One "Who to ask" row: an initial avatar, the name in bold, what to ask about, and the chips. */
+const PersonRow = ({ person }: { person: PersonToAsk }) => (
+  <Inline space="space.100" alignBlock="start">
+    <Box backgroundColor="color.background.accent.blue.subtler" paddingBlock="space.050" xcss={avatarStyle}>
+      <Inline alignInline="center">
+        <Text size="small" weight="semibold" color="color.text.accent.blue.bolder">
+          {initials(person.name)}
+        </Text>
+      </Inline>
+    </Box>
+    <Inline space="space.075" rowSpace="space.050" alignBlock="center" shouldWrap>
+      <Text>
+        <Strong>{person.name}</Strong> · {person.text}
+      </Text>
+      <SourceChips sources={person.sources} />
+    </Inline>
+  </Inline>
+);
+
+/** Everything about progress that isn't on the card: other reasons, open blockers and who to ask. */
+const ProgressTab = ({ progress, openBlockers }: { progress: Progress | null; openBlockers: TicketLink[] }) => {
+  const moreReasons = progress ? progress.reasons.slice(1) : [];
+  const people = progress ? progress.whoToAsk : [];
+  if (moreReasons.length === 0 && openBlockers.length === 0 && people.length === 0) {
+    return <Text color="color.text.subtlest">Nothing more to add to the summary above.</Text>;
+  }
+  return (
+    <Stack space="space.200">
+      {moreReasons.length > 0 ? (
+        <Stack space="space.100">
+          {groupBySources(moreReasons).map((sentence, index) => (
+            <SourcedSentence key={index} sentence={sentence} />
+          ))}
+        </Stack>
+      ) : null}
+      {openBlockers.length > 0 ? (
+        <Stack space="space.100">
+          <Label>Open blockers</Label>
+          {openBlockers.map((blocker) => (
+            <BlockerRow key={blocker.key} blocker={blocker} />
+          ))}
+        </Stack>
+      ) : null}
+      {people.length > 0 ? (
+        <Stack space="space.100">
+          <Label>Who to ask</Label>
+          {people.map((person, index) => (
+            <PersonRow key={index} person={person} />
+          ))}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+};
+
+// ---- Story tab ----
+
+/** Shown for a section the sources say nothing about. */
+const NOTHING_SAID = 'Nothing in the ticket or its pages says this.';
+
+/** The story's three sections, each with a small label and its sourced sentences. */
+const StoryTab = ({ story }: { story: Story }) => (
+  <Stack space="space.200">
+    {story.sections.map((section) => (
+      <Stack key={section.title} space="space.075">
+        <Label>{section.title}</Label>
+        {section.sentences.length === 0 ? (
+          <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
+        ) : (
+          // Sentences that cite the same sources are shown as one paragraph with the links once.
+          groupBySources(section.sentences).map((sentence, index) => <SourcedSentence key={index} sentence={sentence} />)
+        )}
+      </Stack>
+    ))}
+  </Stack>
+);
+
+// ---- Ask tab ----
 
 type AskState = { status: 'idle' } | { status: 'asking' } | { status: 'done'; result: Section<Answer> };
 
-/**
- * A question box under the story. Each question is answered from the same
- * sources as the story and billed, so nothing is sent until Ask is pressed.
- * A new question replaces the previous answer; nothing is saved.
- */
-const AskBox = () => {
+/** The question and its answer. Kept by StoryView, so switching tabs doesn't lose them. */
+interface AskModel {
+  question: string;
+  setQuestion: (question: string) => void;
+  state: AskState;
+  ask: () => void;
+}
+
+/** Holds the Ask tab's state; called in StoryView, which outlives the tab panels. */
+function useAsk(): AskModel {
   const [question, setQuestion] = useState('');
   const [state, setState] = useState<AskState>({ status: 'idle' });
-
   const ask = () => {
     setState({ status: 'asking' });
     invoke<Section<Answer>>('askTicket', { question })
@@ -281,12 +393,22 @@ const AskBox = () => {
         }),
       );
   };
+  return { question, setQuestion, state, ask };
+}
 
+/**
+ * A question box. Each question is answered from the same sources as the story
+ * and billed, so nothing is sent until Ask is pressed. A new question replaces
+ * the previous answer; nothing is saved.
+ */
+const AskTab = ({ model }: { model: AskModel }) => {
+  const { question, setQuestion, state, ask } = model;
   return (
-    <Stack space="space.100">
-      <Heading size="xsmall">Ask this ticket</Heading>
+    <Stack space="space.150">
       <Inline space="space.100" alignBlock="center">
+        {/* Compact makes the field 32px tall, the same as the Ask button beside it. */}
         <Textfield
+          isCompact
           placeholder="For example: why does it retry only 3 times?"
           value={question}
           maxLength={MAX_QUESTION_CHARS}
@@ -304,15 +426,101 @@ const AskBox = () => {
       ) : null}
       {state.status === 'done' && !state.result.ok ? <Text color="color.text.danger">{state.result.error}</Text> : null}
       {state.status === 'done' && state.result.ok ? (
-        state.result.value.sentences.length === 0 ? (
-          <Text color="color.text.subtlest">{NO_ANSWER}</Text>
-        ) : (
-          state.result.value.sentences.map((sentence, index) => <SourcedSentence key={index} sentence={sentence} />)
-        )
+        <Box backgroundColor="color.background.neutral" padding="space.150" xcss={cardStyle}>
+          {state.result.value.sentences.length === 0 ? (
+            <Text color="color.text.subtle">{NO_ANSWER}</Text>
+          ) : (
+            // The answer as a paragraph, then its sources once at the end.
+            <Stack space="space.100">
+              <Text>{state.result.value.sentences.join(' ')}</Text>
+              <Inline space="space.075" rowSpace="space.050" alignBlock="center" shouldWrap>
+                <Text size="small" color="color.text.subtle">
+                  Sources:
+                </Text>
+                <SourceChips sources={state.result.value.sources} />
+              </Inline>
+            </Stack>
+          )}
+        </Box>
       ) : null}
     </Stack>
   );
 };
+
+// ---- The story view ----
+
+/** The verdict card, the three tabs, any notes, and the footer. */
+const StoryView = ({
+  story,
+  siteUrl,
+  currentKey,
+  cacheNotes,
+  onRewrite,
+}: {
+  story: Story;
+  siteUrl: string;
+  currentKey: string;
+  cacheNotes: string[];
+  onRewrite: () => void;
+}) => {
+  // The comment shown in the window, or null when the window is closed.
+  const [openComment, setOpenComment] = useState<CommentRef | null>(null);
+  // Kept here rather than in the Ask tab, so the answer survives switching tabs.
+  const askModel = useAsk();
+  return (
+    <SourcesContext.Provider value={{ siteUrl, currentKey, openComment: setOpenComment }}>
+      <Stack space="space.200">
+        <ModalTransition>
+          {openComment ? (
+            <CommentWindow comment={openComment} siteUrl={siteUrl} onClose={() => setOpenComment(null)} />
+          ) : null}
+        </ModalTransition>
+        <VerdictCard story={story} />
+        <Tabs id="ticket-story-tabs">
+          <TabList>
+            <Tab>Progress</Tab>
+            <Tab>Story</Tab>
+            <Tab>Ask</Tab>
+          </TabList>
+          {/* Each panel gets a little space above, so its content doesn't touch the tab line. */}
+          <TabPanel>
+            <Box paddingBlockStart="space.150" xcss={tabPanelStyle}>
+              <ProgressTab progress={story.progress} openBlockers={story.openBlockers} />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlockStart="space.150" xcss={tabPanelStyle}>
+              <StoryTab story={story} />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlockStart="space.150" xcss={tabPanelStyle}>
+              <AskTab model={askModel} />
+            </Box>
+          </TabPanel>
+        </Tabs>
+        {[...story.notes, ...cacheNotes].map((note, index) => (
+          <Text key={`note-${index}`} size="small" color="color.text.subtlest">
+            Note: {note}
+          </Text>
+        ))}
+        {/* One quiet line: how fresh the story is, and a small button to write a new one.
+            The model, token counts and dropped sentences go to the logs instead (see story/service.ts). */}
+        <Inline spread="space-between" alignBlock="center">
+          <Text size="small" color="color.text.subtlest">
+            Written {writtenAgo(story.generatedAt, new Date())}
+          </Text>
+          {/* Not called "Refresh": that reads like reloading the page, but this always writes (and bills) a new story. */}
+          <Button appearance="subtle" spacing="compact" iconBefore="refresh" onClick={onRewrite}>
+            Rewrite
+          </Button>
+        </Inline>
+      </Stack>
+    </SourcesContext.Provider>
+  );
+};
+
+// ---- Loading the story ----
 
 type StoryState = { status: 'loading' } | { status: 'done'; result: Section<StoryResult> };
 
@@ -342,12 +550,15 @@ const StoryPanel = ({ siteUrl, currentKey }: { siteUrl: string; currentKey: stri
   useEffect(() => load(false), []);
 
   if (state.status === 'loading') {
+    // Takes the verdict card's place, so the panel doesn't jump much when the story arrives.
     // A Spinner's label is only for screen readers, so say what's happening in visible text too.
     return (
-      <Inline space="space.100" alignBlock="center">
-        <Spinner label="Loading the story" />
-        <Text color="color.text.subtlest">Loading the story.</Text>
-      </Inline>
+      <Box backgroundColor="color.background.neutral" padding="space.150" xcss={cardStyle}>
+        <Inline space="space.100" alignBlock="center">
+          <Spinner label="Loading the story" />
+          <Text color="color.text.subtle">Loading the story. Writing a new one takes a few seconds.</Text>
+        </Inline>
+      </Box>
     );
   }
   if (!state.result.ok) {
@@ -370,20 +581,50 @@ const StoryPanel = ({ siteUrl, currentKey }: { siteUrl: string; currentKey: stri
   );
 };
 
+// ---- Render errors ----
+
+/**
+ * Catches an error thrown while drawing the story (for example a saved story
+ * in an unexpected shape) and shows it, instead of leaving the panel blank.
+ * Error boundaries must be class components: React has no hook for this.
+ */
+class RenderErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <SectionMessage appearance="error" title="Couldn't show the story">
+          <Text>{this.state.error.message}</Text>
+        </SectionMessage>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // ---- The panel ----
 
 /**
- * The panel is the story: the progress judgment and the five sections, with
- * source links. (The raw ticket data shown in Phase 1 was removed: Jira already
- * shows it on the same page, and the source links lead to the rest.)
+ * The panel is the story: the verdict card and the Progress, Story and Ask
+ * tabs, with source chips. (Jira already shows the raw ticket data on the same
+ * page, and the chips lead to the rest.)
  */
 const App = () => {
   // siteUrl builds the links to tickets and comments (resolvers don't know it);
-  // the issue key lets sentences hide links to the ticket the reader is already on.
+  // the issue key lets chips to the ticket the reader is already on be hidden.
   const context = useProductContext();
   if (!context) return <Spinner label="Loading" />;
   const currentKey: unknown = context.extension?.issue?.key;
-  return <StoryPanel siteUrl={context.siteUrl} currentKey={typeof currentKey === 'string' ? currentKey : ''} />;
+  return (
+    <RenderErrorBoundary>
+      <StoryPanel siteUrl={context.siteUrl} currentKey={typeof currentKey === 'string' ? currentKey : ''} />
+    </RenderErrorBoundary>
+  );
 };
 
 ForgeReconciler.render(
