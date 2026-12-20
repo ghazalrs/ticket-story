@@ -296,7 +296,9 @@ describe('progress prompt', () => {
     expect(SYSTEM_PROMPT).toContain('never work out dates yourself');
     expect(SYSTEM_PROMPT).toContain("Never guess anyone's pronouns");
     expect(SYSTEM_PROMPT).toContain('never in the story sections');
+    expect(SYSTEM_PROMPT).toContain('the first reason must add something those figures');
     expect(SYSTEM_PROMPT).toContain('"progress":{"verdict"');
+    expect(SYSTEM_PROMPT).toContain('"whoToAsk":[{"name":"...","text":"...","sources":[1]}]');
   });
 });
 
@@ -312,7 +314,7 @@ describe('parseStory progress', () => {
       reply({
         verdict: 'At risk',
         reasons: [{ text: 'v3 lands three days before the due date.', sources: [2, 6] }],
-        whoToAsk: [{ text: 'Tom made the call.', sources: [6] }],
+        whoToAsk: [{ name: 'Tom', text: 'the v3 timing call', sources: [6] }],
       }),
       sources,
       signals,
@@ -330,7 +332,7 @@ describe('parseStory progress', () => {
         },
       ],
       whoToAsk: [
-        { text: 'Tom made the call.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000', text: 'v3 lands Jan 12, so this is at risk.' }] },
+        { name: 'Tom', text: 'the v3 timing call', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000', text: 'v3 lands Jan 12, so this is at risk.' }] },
       ],
       openBlockers: [],
     });
@@ -368,9 +370,49 @@ describe('parseStory progress', () => {
 
   it('caps reasons and who to ask', () => {
     const many = Array.from({ length: 5 }, (_, i) => ({ text: `Reason ${i}.`, sources: [2] }));
-    const parsed = parseStory(reply({ verdict: 'On track', reasons: many, whoToAsk: many }), sources, signals);
+    const people = Array.from({ length: 5 }, (_, i) => ({ name: 'Tom', text: `topic ${i}`, sources: [6] }));
+    const parsed = parseStory(reply({ verdict: 'On track', reasons: many, whoToAsk: people }), sources, signals);
     expect(parsed.ok && parsed.progress?.reasons).toHaveLength(2);
     expect(parsed.ok && parsed.progress?.whoToAsk).toHaveLength(2);
+  });
+});
+
+describe('who to ask', () => {
+  const signals = computeSignals(input, NOW);
+  const sources = buildSources(input, signals);
+  const reply = (whoToAsk: unknown) =>
+    JSON.stringify({
+      progress: { verdict: 'At risk', reasons: [{ text: 'v3 lands Jan 12.', sources: [2] }], whoToAsk },
+      sections: [],
+    });
+
+  // Sources: 5 is Maya's comment, 6 is Tom's comment.
+  it('keeps a person named in a cited source, with the name and topic apart', () => {
+    const parsed = parseStory(reply([{ name: 'Maya', text: 'the design', sources: [5] }]), sources, signals);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.progress?.whoToAsk.map(({ name, text }) => ({ name, text }))).toEqual([{ name: 'Maya', text: 'the design' }]);
+  });
+
+  it('drops a person whose name no cited source mentions', () => {
+    const parsed = parseStory(reply([{ name: 'Zed', text: 'everything', sources: [5] }]), sources, signals);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.progress?.whoToAsk).toEqual([]);
+    expect(parsed.droppedSentences).toBe(1);
+  });
+
+  it('drops a person with no name, or named only in a source they do not cite', () => {
+    const parsed = parseStory(
+      reply([
+        { text: 'the design', sources: [5] },
+        { name: '  ', text: 'the design', sources: [5] },
+        { name: 'Tom', text: 'the design', sources: [5] },
+      ]),
+      sources,
+      signals,
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.progress?.whoToAsk).toEqual([]);
+    expect(parsed.droppedSentences).toBe(3);
   });
 });
 
@@ -390,15 +432,15 @@ describe('pronouns', () => {
         verdict: 'At risk',
         reasons: [{ text: 'v3 lands Jan 12.', sources: [2] }],
         whoToAsk: [
-          { text: 'Ask Tom, since he decided.', sources: [6] },
-          { text: 'Ask Maya about the design.', sources: [5] },
+          { name: 'Tom', text: 'what he decided', sources: [6] },
+          { name: 'Maya', text: 'the design', sources: [5] },
         ],
       },
       sections: [{ title: 'Decisions', sentences: [{ text: 'Maya said her plan works.', sources: [5] }] }],
     });
     const parsed = parseStory(reply, sources, signals);
     if (!parsed.ok) throw new Error(parsed.error);
-    expect(parsed.progress?.whoToAsk.map((s) => s.text)).toEqual(['Ask Maya about the design.']);
+    expect(parsed.progress?.whoToAsk.map((s) => s.text)).toEqual(['the design']);
     expect(parsed.sections[2].sentences).toEqual([]);
     expect(parsed.droppedSentences).toBe(2);
   });

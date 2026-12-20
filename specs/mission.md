@@ -13,7 +13,6 @@ Ticket Story is a Forge app that lives inside a Jira ticket. Open any ticket and
 1. **Tells its story.** A short, plain-language summary of why the ticket exists, which goal it supports, what was decided, what blocked it, and who worked on it.
 2. **Shows real progress.** Whether it's on track or at risk, what's blocking it, and who to ask. It gives a judgment with reasons, not just a status color.
 3. **Answers questions ("Ask this ticket").** "Why was it done this way?", "Who made the call?", "What happens if X fails?" Every answer links back to its source.
-4. **Gets newcomers up to speed ("Read this first").** The pages and concepts to read before the ticket makes sense.
 
 ## Who it's for
 

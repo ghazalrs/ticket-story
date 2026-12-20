@@ -7,7 +7,6 @@ Ticket Story is an [Atlassian Forge](https://developer.atlassian.com/platform/fo
 - **Tells the ticket's story:** why it exists, which goal it supports, what was decided, what blocked it, and who worked on it.
 - **Shows real progress:** on track or at risk, with reasons, blockers and who to ask.
 - **Answers questions:** "Ask this ticket" answers questions such as "Why was it done this way?", with a link to the source of every answer.
-- **Gets newcomers up to speed:** "Read this first" lists the pages to read before the ticket makes sense.
 
 All data stays inside Atlassian: the app runs on Forge with no outside servers.
 
@@ -65,7 +64,13 @@ npm run seed
 
 ## The story
 
-On any ticket, the Ticket Story panel shows a progress judgment (with blockers, risks and who to ask) and a short story in three sections: Why it exists, Goal and Decisions. Each part has at most two short sentences.
+On any ticket, the Ticket Story panel shows:
+
+- **A verdict card**, always visible: On track (green), At risk (yellow), Blocked (red) or Done (grey), a date line worked out by the app (for example "Due Jan 15 · 26 days left · no open blockers", or "Finished 4 days late"), and the main reason.
+- **Three tabs:**
+  - **Progress:** the other reason, open blockers, and who to ask (name, what to ask them about, sources).
+  - **Story:** Why it exists, Goal and Decisions, each with at most two short sentences.
+  - **Ask:** the "Ask this ticket" box.
 
 - **What it reads, as you:**
   - the ticket (with its description and due date) and its parent's description;
@@ -73,7 +78,7 @@ On any ticket, the Ticket Story panel shows a progress judgment (with blockers, 
   - linked and child tickets (children come from Teamwork Graph);
   - the text of linked Confluence pages.
 - **Progress:** above the story, a verdict (On track, At risk, Blocked or Done) with sourced reasons, the open blockers and who to ask. The app works out the dates itself: today's date, days left, how early or late a resolved ticket finished, and which blockers are still open. The model judges from those figures and cites them. A resolved ticket always shows Done.
-- **Every sentence links to its sources:** a ticket, a comment or a page, at most two, the most direct first. Links to the ticket you're on are hidden. A cited comment opens in a window inside the panel. Sentences without a valid source are left out.
+- **Every sentence links to its sources:** a ticket, a comment or a page, at most two, the most direct first, shown as small chips with an icon. Tickets and pages open in a new tab; a cited comment opens in a window inside the panel. Links to the ticket you're on are hidden. Sentences without a valid source are left out, and so are "who to ask" people whose name isn't in a source they cite.
 - **Model:** `claude-sonnet-5-5` through Forge LLMs. Writing a story takes about 2 to 6 seconds and costs roughly 5 cents.
 - **Saved and shared:**
   - One story per ticket is kept in Forge's Key-Value Store for 30 days and shared by everyone who opens the ticket.
@@ -84,8 +89,8 @@ On any ticket, the Ticket Story panel shows a progress judgment (with blockers, 
 
 ## Ask this ticket
 
-Under the story, the panel has an **Ask this ticket** box.
-- **How it answers:** it uses the same sources as the story, read as you, and gives up to three short sentences, each linked to its sources.
+The panel's **Ask** tab has an **Ask this ticket** box. The question and answer stay when you switch tabs.
+- **How it answers:** it uses the same sources as the story, read as you, and gives up to three short sentences, then lists the sources once at the end (up to three). An answer with no valid source is not shown.
 - **No answer:** if the ticket doesn't answer the question, it says "Couldn't find the answer to your question in this ticket."
 - **Cost:** answers aren't saved, and each question costs about 3 to 5 cents in Forge LLMs.
 

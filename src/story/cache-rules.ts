@@ -24,12 +24,29 @@ export interface CachedStory {
  * ignored (and expire through the TTL) instead of being read with missing fields.
  * v2: comment sources carry the comment text.
  * v3: three sections (blockers and people moved into the progress judgment), shorter caps.
+ * v4: `dates` for the verdict card, and "who to ask" rows carry a `name`.
  */
-export const CACHE_VERSION = 3;
+export const CACHE_VERSION = 4;
 
 /** The KVS key for a ticket's story. The issue id survives a move to another project; the key doesn't. */
 export function cacheKey(issueId: string): string {
   return `story:v${CACHE_VERSION}:${issueId}`;
+}
+
+/**
+ * True when a saved story has the shape this version of the panel draws:
+ * `dates` for the verdict card, and a name on every "who to ask" row. The key's
+ * version should already keep old stories out; this also guards against an
+ * entry written by other code under the same key, which would otherwise crash
+ * the panel. Unit-tested.
+ */
+export function hasCurrentShape(story: unknown): story is Story {
+  const candidate = story as Partial<Story> | null;
+  if (!candidate || typeof candidate !== 'object') return false;
+  if (!candidate.dates || typeof candidate.dates !== 'object') return false;
+  if (!Array.isArray(candidate.sections)) return false;
+  const people = candidate.progress?.whoToAsk ?? [];
+  return Array.isArray(people) && people.every((person) => typeof person?.name === 'string' && person.name !== '');
 }
 
 /** YYYY-MM-DD (UTC) of a timestamp or Date. */

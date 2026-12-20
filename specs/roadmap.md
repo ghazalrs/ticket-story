@@ -21,8 +21,10 @@ Each phase is specced with `/feature-spec` before it is built. See `mission.md` 
 
 - [x] "Ask this ticket": a Rovo agent answers questions with source links (fallback: chat in the panel)
   - Note: the panel box is tested; the Rovo agent is built but untested because Rovo chat isn't available on the site.
-- [ ] "Read this first": the pages and concepts to read before the ticket makes sense
-- [ ] UI polish: loading, empty and error states
+- [x] ~~"Read this first": the pages and concepts to read before the ticket makes sense~~
+  - Dropped on Dec 20 after a working build: the story and answers already link every page they use, so a separate reading list repeated those links.
+- [x] UI polish: loading, empty and error states
+  - Note: redesigned as a verdict card plus Progress, Story and Ask tabs, with source chips (`specs/2026-12-20-ui-polish.md`).
   - Note: the panel loads after the page and grows, which pushes Jira's comments down; a comment link scrolls to the right comment, then the view jumps. Fixed in the caching branch: cited comments now open in a window inside the panel instead of a new tab.
 
 ## Phase 4: Demo and submit 

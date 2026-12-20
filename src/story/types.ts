@@ -57,17 +57,46 @@ export type Verdict = (typeof VERDICTS)[number];
 export const MAX_REASONS = 2;
 export const MAX_WHO_TO_ASK = 2;
 
+/**
+ * One "Who to ask" row: a person named in the sources, what to ask them about
+ * (a short topic phrase in `text`, such as "the retry policy") and the sources
+ * that show it. It extends StorySentence, so source checks and the cache's
+ * access check treat it like any other sentence.
+ */
+export interface PersonToAsk extends StorySentence {
+  /** The person's name as the sources write it; parse.ts checks that a cited source mentions it. */
+  name: string;
+}
+
 /** The progress judgment: the model's verdict and sourced sentences, plus app-computed blockers. */
 export interface Progress {
   verdict: Verdict;
   reasons: StorySentence[];
-  whoToAsk: StorySentence[];
+  whoToAsk: PersonToAsk[];
   /** From the app's signals, never from the model. */
   openBlockers: TicketLink[];
 }
 
+/**
+ * Date facts for the panel's verdict card, copied from the app's own signals
+ * (signals.ts) when the story is written, never from the model. The cache
+ * rewrites a story on each new UTC day, so `daysLeft` stays right.
+ */
+export interface StoryDates {
+  /** YYYY-MM-DD, or null when the ticket has no due date. */
+  dueDate: string | null;
+  /** Whole days from the day the story was written to the due date; negative when overdue; null when resolved or undated. */
+  daysLeft: number | null;
+  /** YYYY-MM-DD the ticket was resolved; null while open. */
+  resolvedOn: string | null;
+  /** Whole days the ticket finished after its due date (negative: early); null if unknown. */
+  daysLateAtResolution: number | null;
+}
+
 /** What the getStory resolver returns on success. */
 export interface Story {
+  /** The date facts for the verdict card. */
+  dates: StoryDates;
   /** Null when the model gave no usable, sourced judgment; the story still shows. */
   progress: Progress | null;
   /** Open blockers from the signals, shown even when there is no judgment. */
