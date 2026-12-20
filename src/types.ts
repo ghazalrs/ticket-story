@@ -1,5 +1,5 @@
 // The data the Ticket Story panel shows for one Jira ticket.
-// Built by the `getTicketData` resolver from three Jira REST API responses.
+// Built by the Rovo agent's get-ticket-data action from three Jira REST API responses.
 // Later phases (story, progress, Q&A) start from this same object.
 
 /** A Jira ticket referenced from the current one (parent, linked ticket, subtask). */

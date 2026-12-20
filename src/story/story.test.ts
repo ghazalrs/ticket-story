@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sourceLabel, sourceUrl } from './links';
-import { parseStory } from './parse';
+import { guessesPronouns, parseStory } from './parse';
 import { buildUserPrompt, SYSTEM_PROMPT } from './prompt';
 import {
   buildSources,
+  MAX_COMMENT_TEXT,
   issueIdFromAri,
   MAX_COMMENTS,
   MAX_PAGE_CHARS,
@@ -49,7 +50,7 @@ describe('buildSources', () => {
       [4, 'comment'],
       [5, 'comment'],
     ]);
-    expect(sources[3].ref).toMatchObject({ kind: 'comment', commentId: '100', author: 'Maya' });
+    expect(sources[3].ref).toMatchObject({ kind: 'comment', commentId: '100', author: 'Maya', text: 'Decided: 3 retries.' });
   });
 
   it('puts the key facts in the ticket source', () => {
@@ -69,6 +70,12 @@ describe('buildSources', () => {
     expect(withParent[1].body).toBe(
       'WHD-1 is part of Epic WHD-2: "Reliable webhook delivery" (status: In Progress).\nDescription of WHD-2:\nDeliver 99.9% of events.',
     );
+  });
+
+  it('keeps the comment text in its source link, cut when long', () => {
+    const long = buildSources({ ...input, comments: [{ id: '9', author: 'Tom', created: input.comments[0].created, text: 'y'.repeat(MAX_COMMENT_TEXT + 5) }] });
+    const ref = long[long.length - 1].ref;
+    expect(ref.kind === 'comment' && ref.text).toBe(`${'y'.repeat(MAX_COMMENT_TEXT)}…`);
   });
 
   it('cuts long pages, marks unreadable ones and keeps only the newest comments', () => {
@@ -110,7 +117,7 @@ describe('parseStory', () => {
   const sources = buildSources(input);
   const reply = (sections: unknown) => JSON.stringify({ sections });
 
-  it('keeps sourced sentences and returns all five sections in order', () => {
+  it('keeps sourced sentences and returns every section in order', () => {
     const parsed = parseStory(
       reply([
         { title: 'Decisions', sentences: [{ text: 'The team chose 3 retries.', sources: [3, 4] }] },
@@ -130,7 +137,7 @@ describe('parseStory', () => {
     const parsed = parseStory(
       reply([
         {
-          title: 'Blockers and risks',
+          title: 'Decisions',
           sentences: [
             { text: 'Made up.', sources: [999] },
             { text: 'No sources at all.', sources: [] },
@@ -141,18 +148,24 @@ describe('parseStory', () => {
       sources,
     );
     if (!parsed.ok) throw new Error(parsed.error);
-    const blockers = parsed.sections[3];
-    expect(blockers.sentences).toHaveLength(1);
-    expect(blockers.sentences[0].sources).toHaveLength(1);
+    const decisions = parsed.sections[2];
+    expect(decisions.sentences).toHaveLength(1);
+    expect(decisions.sentences[0].sources).toHaveLength(1);
     expect(parsed.droppedSentences).toBe(2);
   });
 
-  it('keeps at most 3 sentences per section', () => {
+  it('keeps at most 2 sentences per section', () => {
     const four = Array.from({ length: 4 }, (_, i) => ({ text: `S${i}`, sources: [1] }));
-    const parsed = parseStory(reply([{ title: 'People', sentences: four }]), sources);
+    const parsed = parseStory(reply([{ title: 'Goal', sentences: four }]), sources);
     if (!parsed.ok) throw new Error(parsed.error);
-    expect(parsed.sections[4].sentences).toHaveLength(3);
-    expect(parsed.droppedSentences).toBe(1);
+    expect(parsed.sections[1].sentences).toHaveLength(2);
+    expect(parsed.droppedSentences).toBe(2);
+  });
+
+  it('keeps at most 2 sources per sentence, in the order the model gave', () => {
+    const parsed = parseStory(reply([{ title: 'Goal', sentences: [{ text: 'X.', sources: [4, 3, 2, 1] }] }]), sources);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.sections[1].sentences[0].sources.map((ref) => ref.kind)).toEqual(['comment', 'page']);
   });
 
   it('accepts JSON wrapped in a code fence', () => {
@@ -172,7 +185,7 @@ describe('source links', () => {
   const site = 'https://ticketstory-demo.atlassian.net';
 
   it('labels and links tickets, comments and pages', () => {
-    const comment = { kind: 'comment' as const, key: 'WHD-1', commentId: '100', author: 'Maya', created: '2026-12-18T23:30:00.000+0000' };
+    const comment = { kind: 'comment' as const, key: 'WHD-1', commentId: '100', author: 'Maya', created: '2026-12-18T23:30:00.000+0000', text: 'Handing over.' };
     expect(sourceLabel({ kind: 'ticket', key: 'WHD-3' })).toBe('WHD-3');
     expect(sourceUrl({ kind: 'ticket', key: 'WHD-3' }, site)).toBe(`${site}/browse/WHD-3`);
     expect(sourceLabel(comment)).toBe('Maya, Dec 18');
@@ -312,12 +325,12 @@ describe('parseStory progress', () => {
           text: 'v3 lands three days before the due date.',
           sources: [
             { kind: 'ticket', key: 'WHD-1' },
-            { kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000' },
+            { kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000', text: 'v3 lands Jan 12, so this is at risk.' },
           ],
         },
       ],
       whoToAsk: [
-        { text: 'Tom made the call.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000' }] },
+        { text: 'Tom made the call.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Tom', created: '2026-12-17T09:00:00.000+0000', text: 'v3 lands Jan 12, so this is at risk.' }] },
       ],
       openBlockers: [],
     });
@@ -356,7 +369,37 @@ describe('parseStory progress', () => {
   it('caps reasons and who to ask', () => {
     const many = Array.from({ length: 5 }, (_, i) => ({ text: `Reason ${i}.`, sources: [2] }));
     const parsed = parseStory(reply({ verdict: 'On track', reasons: many, whoToAsk: many }), sources, signals);
-    expect(parsed.ok && parsed.progress?.reasons).toHaveLength(3);
+    expect(parsed.ok && parsed.progress?.reasons).toHaveLength(2);
     expect(parsed.ok && parsed.progress?.whoToAsk).toHaveLength(2);
+  });
+});
+
+describe('pronouns', () => {
+  it('spots gendered pronouns, as whole words only', () => {
+    expect(guessesPronouns('Ask Alex, since he owns it.')).toBe(true);
+    expect(guessesPronouns('The bug She opened.')).toBe(true);
+    expect(guessesPronouns('Ask Maya about their design.')).toBe(false);
+    expect(guessesPronouns('The shell script and the theme.')).toBe(false);
+  });
+
+  it('drops sentences that guess pronouns, in sections and in who to ask', () => {
+    const signals = computeSignals(input, NOW);
+    const sources = buildSources(input, signals);
+    const reply = JSON.stringify({
+      progress: {
+        verdict: 'At risk',
+        reasons: [{ text: 'v3 lands Jan 12.', sources: [2] }],
+        whoToAsk: [
+          { text: 'Ask Tom, since he decided.', sources: [6] },
+          { text: 'Ask Maya about the design.', sources: [5] },
+        ],
+      },
+      sections: [{ title: 'Decisions', sentences: [{ text: 'Maya said her plan works.', sources: [5] }] }],
+    });
+    const parsed = parseStory(reply, sources, signals);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.progress?.whoToAsk.map((s) => s.text)).toEqual(['Ask Maya about the design.']);
+    expect(parsed.sections[2].sentences).toEqual([]);
+    expect(parsed.droppedSentences).toBe(2);
   });
 });

@@ -62,6 +62,11 @@ export async function getStoryForViewer(issueKey: string, cloudId: string, refre
 
   const generated = await generateStory(issueKey, cloudId);
   if (!generated.ok) return generated;
+  // What the panel no longer shows: model, cost drivers and how many unsourced sentences were dropped.
+  const { model, inputTokens, outputTokens, durationMs, droppedSentences } = generated.value;
+  console.log(
+    JSON.stringify({ event: 'storyWritten', issueId: issue.id, model, inputTokens, outputTokens, durationMs, droppedSentences }),
+  );
 
   if (decision === 'generate-and-save') {
     try {

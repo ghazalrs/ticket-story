@@ -10,7 +10,7 @@ const story: Story = {
   progress: {
     verdict: 'At risk',
     reasons: [{ text: 'v3 lands Jan 12.', sources: [{ kind: 'page', title: 'v3', url: 'u', pageId: '7' }] }],
-    whoToAsk: [{ text: 'Ask Alex.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Alex', created: UPDATED }] }],
+    whoToAsk: [{ text: 'Ask Alex.', sources: [{ kind: 'comment', key: 'WHD-1', commentId: '101', author: 'Alex', created: UPDATED, text: 'Happy to pair.' }] }],
     openBlockers: [],
   },
   openBlockers: [{ key: 'WHD-8', summary: 'Adapt payloads', status: 'To Do' }],
@@ -35,7 +35,7 @@ const story: Story = {
 const cached: CachedStory = { story, ticketUpdated: UPDATED };
 
 describe('cacheKey', () => {
-  it('uses the issue id', () => expect(cacheKey('10000')).toBe('story:10000'));
+  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v3:10000'));
 });
 
 describe('isStale', () => {

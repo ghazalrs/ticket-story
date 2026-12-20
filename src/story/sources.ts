@@ -8,6 +8,9 @@ import type { SourceRef } from './types';
 /** Longest page text kept per Confluence page, so the prompt stays small. */
 export const MAX_PAGE_CHARS = 4000;
 
+/** Longest comment text kept in a comment's source link (shown in the panel's comment window). */
+export const MAX_COMMENT_TEXT = 3000;
+
 /** Most comments read per ticket. If there are more, the newest are kept. */
 export const MAX_COMMENTS = 50;
 
@@ -111,7 +114,14 @@ export function buildSources(input: StoryInput, signals?: Signals): Source[] {
 
   for (const comment of input.comments.slice(-MAX_COMMENTS)) {
     items.push({
-      ref: { kind: 'comment', key: issue.key, commentId: comment.id, author: comment.author, created: comment.created },
+      ref: {
+        kind: 'comment',
+        key: issue.key,
+        commentId: comment.id,
+        author: comment.author,
+        created: comment.created,
+        text: comment.text.length > MAX_COMMENT_TEXT ? `${comment.text.slice(0, MAX_COMMENT_TEXT)}…` : comment.text,
+      },
       heading: `Comment by ${comment.author} on ${day(comment.created)}`,
       body: comment.text || '(empty comment)',
     });

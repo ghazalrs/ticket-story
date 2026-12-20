@@ -19,9 +19,17 @@ export interface CachedStory {
   ticketUpdated: string;
 }
 
+/**
+ * Bump when the stored shape changes, so stories saved by an older version are
+ * ignored (and expire through the TTL) instead of being read with missing fields.
+ * v2: comment sources carry the comment text.
+ * v3: three sections (blockers and people moved into the progress judgment), shorter caps.
+ */
+export const CACHE_VERSION = 3;
+
 /** The KVS key for a ticket's story. The issue id survives a move to another project; the key doesn't. */
 export function cacheKey(issueId: string): string {
-  return `story:${issueId}`;
+  return `story:v${CACHE_VERSION}:${issueId}`;
 }
 
 /** YYYY-MM-DD (UTC) of a timestamp or Date. */

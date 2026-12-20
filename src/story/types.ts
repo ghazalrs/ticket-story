@@ -11,7 +11,8 @@
  */
 export type SourceRef =
   | { kind: 'ticket'; key: string }
-  | { kind: 'comment'; key: string; commentId: string; author: string; created: string }
+  /** text is the comment itself (cut to MAX_COMMENT_TEXT), shown in the panel instead of opening the ticket. */
+  | { kind: 'comment'; key: string; commentId: string; author: string; created: string; text: string }
   /** pageId is null when the link had no usable id (then only the title, visible on the ticket, was used). */
   | { kind: 'page'; title: string; url: string; pageId: string | null };
 
@@ -27,12 +28,19 @@ export interface StorySection {
   sentences: StorySentence[];
 }
 
-/** The five questions the mission says a story answers, in display order. */
-export const SECTION_TITLES = ['Why it exists', 'Goal', 'Decisions', 'Blockers and risks', 'People'] as const;
+/**
+ * The story's sections, in display order. Blockers and risks are covered by the
+ * progress judgment's reasons, and people by its "who to ask", so the story
+ * doesn't say the same thing twice.
+ */
+export const SECTION_TITLES = ['Why it exists', 'Goal', 'Decisions'] as const;
 export type SectionTitle = (typeof SECTION_TITLES)[number];
 
 /** Sentences per section, so the story stays short. */
-export const MAX_SENTENCES_PER_SECTION = 3;
+export const MAX_SENTENCES_PER_SECTION = 2;
+
+/** Sources kept per sentence: the most direct ones, so sentences aren't buried in links. */
+export const MAX_SOURCES_PER_SENTENCE = 2;
 
 /** A ticket the app lists itself (not written by the model), such as an open blocker. */
 export interface TicketLink {
@@ -46,7 +54,7 @@ export const VERDICTS = ['On track', 'At risk', 'Blocked', 'Done'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
 /** Reasons per verdict, and who-to-ask lines, so the block stays short. */
-export const MAX_REASONS = 3;
+export const MAX_REASONS = 2;
 export const MAX_WHO_TO_ASK = 2;
 
 /** The progress judgment: the model's verdict and sourced sentences, plus app-computed blockers. */
