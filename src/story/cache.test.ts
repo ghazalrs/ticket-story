@@ -36,7 +36,7 @@ const story: Story = {
 const cached: CachedStory = { story, ticketUpdated: UPDATED };
 
 describe('cacheKey', () => {
-  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v4:10000'));
+  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v5:10000'));
 });
 
 describe('isStale', () => {
@@ -75,11 +75,14 @@ describe('decide', () => {
     expect(decide({ hasCached: true, stale: true, refresh: false, accessOk: true })).toBe('generate-and-save');
     expect(decide({ hasCached: true, stale: false, refresh: true, accessOk: true })).toBe('generate-and-save');
   });
-  it('never shows or replaces the shared story for a viewer who fails the access check', () => {
-    for (const stale of [true, false]) {
-      for (const refresh of [true, false]) {
-        expect(decide({ hasCached: true, stale, refresh, accessOk: false })).toBe('generate-only');
-      }
+  it('never shows or replaces a fresh shared story for a viewer who fails the access check', () => {
+    for (const refresh of [true, false]) {
+      expect(decide({ hasCached: true, stale: false, refresh, accessOk: false })).toBe('generate-only');
+    }
+  });
+  it('replaces a stale story even when the access check fails, since a deleted source fails it for everyone', () => {
+    for (const refresh of [true, false]) {
+      expect(decide({ hasCached: true, stale: true, refresh, accessOk: false })).toBe('generate-and-save');
     }
   });
 });

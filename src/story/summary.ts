@@ -48,7 +48,10 @@ export function datesLine(dates: StoryDates, openBlockers: TicketLink[]): string
 
 /** One or two capital letters for an avatar: "Maya" → "M", "Ghazal Rafati" → "GR". */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((word) => word !== '');
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word !== '');
   if (words.length === 0) return '?';
   const first = words[0][0] ?? '';
   const last = words.length > 1 ? (words[words.length - 1][0] ?? '') : '';
@@ -62,27 +65,30 @@ export function sourceId(ref: SourceRef): string {
   return `page:${ref.pageId ?? ref.url}`;
 }
 
-/** True when both lists cite exactly the same sources, in any order. */
-function sameSources(a: SourceRef[], b: SourceRef[]): boolean {
-  if (a.length !== b.length) return false;
-  const ids = new Set(a.map(sourceId));
-  return b.every((ref) => ids.has(sourceId(ref)));
-}
-
 /**
- * Joins neighbouring sentences that cite exactly the same sources into one
- * paragraph, so the panel shows those links once, under the last sentence,
- * instead of repeating them under each one. Unit-tested.
+ * Prepares one section's sentences so each link shows at most once in it:
+ *   - links to the ticket the panel is on (`currentKey`) are left out, as the panel never shows them;
+ *   - a source already shown earlier in the section isn't shown again;
+ *   - a sentence with nothing new to show joins the paragraph before it when that paragraph's links are all
+ *     ones this sentence cites too, so the links under the paragraph still cover every sentence in it.
+ *     Otherwise it stands alone, without links (they're shown above).
+ * Unit-tested.
  */
-export function groupBySources(sentences: StorySentence[]): StorySentence[] {
+export function groupBySources(sentences: StorySentence[], currentKey?: string): StorySentence[] {
+  const shown = new Set<string>();
   const groups: StorySentence[] = [];
   for (const sentence of sentences) {
+    const visible = sentence.sources.filter((ref) => !(ref.kind === 'ticket' && ref.key === currentKey));
+    const visibleIds = new Set(visible.map(sourceId));
+    const fresh = visible.filter((ref) => !shown.has(sourceId(ref)));
+    for (const ref of fresh) shown.add(sourceId(ref));
+
     const last = groups[groups.length - 1];
-    if (last && sameSources(last.sources, sentence.sources)) {
+    if (last && fresh.length === 0 && last.sources.every((ref) => visibleIds.has(sourceId(ref)))) {
       last.text = `${last.text} ${sentence.text}`;
     } else {
       // A copy, so the story or answer passed in is never changed.
-      groups.push({ text: sentence.text, sources: sentence.sources });
+      groups.push({ text: sentence.text, sources: fresh });
     }
   }
   return groups;

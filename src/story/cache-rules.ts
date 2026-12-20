@@ -25,8 +25,9 @@ export interface CachedStory {
  * v2: comment sources carry the comment text.
  * v3: three sections (blockers and people moved into the progress judgment), shorter caps.
  * v4: `dates` for the verdict card, and "who to ask" rows carry a `name`.
+ * v5: same shape; bumped once so stories citing comments deleted by the demo reseed are rewritten.
  */
-export const CACHE_VERSION = 4;
+export const CACHE_VERSION = 5;
 
 /** The KVS key for a ticket's story. The issue id survives a move to another project; the key doesn't. */
 export function cacheKey(issueId: string): string {
@@ -105,15 +106,22 @@ export function refsToCheck(story: Story): RefsToCheck {
  *   - show:              the cached story is fresh, the viewer passed the access check, and no refresh was asked for
  *   - generate-and-save: write a new story and share it
  *   - generate-only:     write a story for this viewer but don't save it, because they can't open everything the
- *                        cached story cites; their story may be narrower and must not replace the shared one
+ *                        fresh cached story cites; their story may be narrower and must not replace the shared one
+ * A stale story is always replaced, even when the access check fails. Jira can't tell a deleted comment or page
+ * from one the viewer can't see, so after a source is deleted every viewer would fail the check, and no new
+ * story would ever be saved (each view billed, until the 30-day TTL). The new story is written only from what
+ * this viewer can read, so nothing hidden leaks; the trade-off is that a viewer with less access can leave a
+ * thinner shared story until it goes stale again (the ticket changes, or the next UTC day).
  * `accessOk` is null when there is no cached story to check. Unit-tested.
  */
 export type CacheDecision = 'show' | 'generate-and-save' | 'generate-only';
 
 export function decide(input: { hasCached: boolean; stale: boolean; refresh: boolean; accessOk: boolean | null }): CacheDecision {
   if (!input.hasCached) return 'generate-and-save';
+  // Out of date: replace it, whatever the access check said (see above).
+  if (input.stale) return 'generate-and-save';
   if (input.accessOk !== true) return 'generate-only';
-  if (input.stale || input.refresh) return 'generate-and-save';
+  if (input.refresh) return 'generate-and-save';
   return 'show';
 }
 

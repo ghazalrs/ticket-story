@@ -112,7 +112,7 @@ export const pages: PageSeed[] = [
 <h2>Tickets</h2>
 <ul>
 <li>Adapt payloads and signing to v3 (Alex).</li>
-<li>Bug: signature check fails for retried events (Maya, now with the retry work).</li>
+<li>Bug: signature check fails for retried events (reported by Maya).</li>
 </ul>`,
   },
   {

@@ -316,6 +316,7 @@ const PersonRow = ({ person }: { person: PersonToAsk }) => (
 
 /** Everything about progress that isn't on the card: other reasons, open blockers and who to ask. */
 const ProgressTab = ({ progress, openBlockers }: { progress: Progress | null; openBlockers: TicketLink[] }) => {
+  const { currentKey } = useContext(SourcesContext);
   const moreReasons = progress ? progress.reasons.slice(1) : [];
   const people = progress ? progress.whoToAsk : [];
   if (moreReasons.length === 0 && openBlockers.length === 0 && people.length === 0) {
@@ -325,7 +326,7 @@ const ProgressTab = ({ progress, openBlockers }: { progress: Progress | null; op
     <Stack space="space.200">
       {moreReasons.length > 0 ? (
         <Stack space="space.100">
-          {groupBySources(moreReasons).map((sentence, index) => (
+          {groupBySources(moreReasons, currentKey).map((sentence, index) => (
             <SourcedSentence key={index} sentence={sentence} />
           ))}
         </Stack>
@@ -356,23 +357,26 @@ const ProgressTab = ({ progress, openBlockers }: { progress: Progress | null; op
 const NOTHING_SAID = 'Nothing in the ticket or its pages says this.';
 
 /** The story's three sections, each with a small label and its sourced sentences. */
-const StoryTab = ({ story }: { story: Story }) => (
-  <Stack space="space.200">
-    {story.sections.map((section) => (
-      <Stack key={section.title} space="space.075">
-        <Label>{section.title}</Label>
-        {section.sentences.length === 0 ? (
-          <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
-        ) : (
-          // Sentences that cite the same sources are shown as one paragraph with the links once.
-          groupBySources(section.sentences).map((sentence, index) => (
-            <SourcedSentence key={index} sentence={sentence} />
-          ))
-        )}
-      </Stack>
-    ))}
-  </Stack>
-);
+const StoryTab = ({ story }: { story: Story }) => {
+  const { currentKey } = useContext(SourcesContext);
+  return (
+    <Stack space="space.200">
+      {story.sections.map((section) => (
+        <Stack key={section.title} space="space.075">
+          <Label>{section.title}</Label>
+          {section.sentences.length === 0 ? (
+            <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
+          ) : (
+            // Sentences that cite the same sources are shown as one paragraph with the links once.
+            groupBySources(section.sentences, currentKey).map((sentence, index) => (
+              <SourcedSentence key={index} sentence={sentence} />
+            ))
+          )}
+        </Stack>
+      ))}
+    </Stack>
+  );
+};
 
 // ---- Ask tab ----
 

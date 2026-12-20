@@ -84,7 +84,7 @@ On any ticket, the Ticket Story panel shows:
   - One story per ticket is kept in Forge's Key-Value Store for 30 days and shared by everyone who opens the ticket.
   - It's written the first time the panel opens, and rewritten automatically when the ticket changes (edits, comments, transitions) or on a new day (UTC), so "days left" stays right.
   - **Rewrite** forces a new one.
-- **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment and page it cites. Someone who can't gets a story written from their own access, and it isn't saved. `forge logs` shows one line per request with the decision, never the story text.
+- **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment and page it cites. Someone who can't gets a story written from their own access, and it isn't saved. An out-of-date story is always replaced, because Jira can't tell a deleted comment or page from a hidden one: otherwise one deleted source would stop the story from ever being saved again. `forge logs` shows one line per request with the decision, never the story text.
 - **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
 
 ## Ask this ticket

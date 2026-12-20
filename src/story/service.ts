@@ -49,9 +49,9 @@ export async function getStoryForViewer(issueKey: string, cloudId: string, refre
   }
 
   const now = new Date();
-  // Checked even for a stale story: a viewer who can't see all of it must not replace the shared one.
-  const failures = cached ? await accessFailures(refsToCheck(cached.story)) : [];
   const stale = cached ? isStale(cached, issue.updated, now) : true;
+  // Only a fresh story is checked: a stale one is replaced whatever the check says (see decide in cache-rules.ts).
+  const failures = cached && !stale ? await accessFailures(refsToCheck(cached.story)) : [];
   const decision = decide({ hasCached: cached !== undefined, stale, refresh, accessOk: cached ? failures.length === 0 : null });
 
   // One line per request in `forge logs`: ids, flags and HTTP statuses only, never story text.
