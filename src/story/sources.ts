@@ -8,6 +8,9 @@ import type { SourceRef } from './types';
 /** Longest page text kept per Confluence page, so the prompt stays small. */
 export const MAX_PAGE_CHARS = 4000;
 
+/** Longest comment text kept in a comment's source link (shown in the panel's comment window). */
+export const MAX_COMMENT_TEXT = 3000;
+
 /** Most comments read per ticket. If there are more, the newest are kept. */
 export const MAX_COMMENTS = 50;
 
@@ -42,7 +45,7 @@ export interface StoryInput {
     description?: string;
   }[];
   /** Linked Confluence pages; text is null when the page couldn't be read. */
-  pages: { title: string; url: string; text: string | null }[];
+  pages: { title: string; url: string; pageId: string | null; text: string | null }[];
 }
 
 /** One numbered source: what the panel links to, and the text the model reads. */
@@ -103,7 +106,7 @@ export function buildSources(input: StoryInput, signals?: Signals): Source[] {
   for (const page of input.pages) {
     const text = page.text === null ? '(The page text could not be read; only its title is known.)' : truncate(page.text);
     items.push({
-      ref: { kind: 'page', title: page.title, url: page.url },
+      ref: { kind: 'page', title: page.title, url: page.url, pageId: page.pageId },
       heading: `Confluence page "${page.title}"`,
       body: text,
     });
@@ -111,7 +114,14 @@ export function buildSources(input: StoryInput, signals?: Signals): Source[] {
 
   for (const comment of input.comments.slice(-MAX_COMMENTS)) {
     items.push({
-      ref: { kind: 'comment', key: issue.key, commentId: comment.id, author: comment.author, created: comment.created },
+      ref: {
+        kind: 'comment',
+        key: issue.key,
+        commentId: comment.id,
+        author: comment.author,
+        created: comment.created,
+        text: comment.text.length > MAX_COMMENT_TEXT ? `${comment.text.slice(0, MAX_COMMENT_TEXT)}…` : comment.text,
+      },
       heading: `Comment by ${comment.author} on ${day(comment.created)}`,
       body: comment.text || '(empty comment)',
     });

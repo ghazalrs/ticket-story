@@ -7,6 +7,7 @@ import type { Signals } from './signals';
 import {
   MAX_REASONS,
   MAX_SENTENCES_PER_SECTION,
+  MAX_SOURCES_PER_SENTENCE,
   MAX_WHO_TO_ASK,
   SECTION_TITLES,
   VERDICTS,
@@ -59,14 +60,14 @@ export function parseStory(reply: string, sources: Source[], signals?: Signals):
   const byNumber = new Map(sources.map((source) => [source.n, source.ref]));
   let dropped = 0;
 
-  // Always return all five sections in display order, whatever order the model used.
+  // Always return every section in display order, whatever order the model used.
   const sections = SECTION_TITLES.map((title): StorySection => {
     const rawSection = raw.sections?.find((section) => section.title === title);
     const sentences = [];
     for (const rawSentence of rawSection?.sentences ?? []) {
       const text = typeof rawSentence.text === 'string' ? rawSentence.text.trim() : '';
       const refs = resolveSources(rawSentence.sources, byNumber);
-      if (text === '' || refs.length === 0) {
+      if (text === '' || refs.length === 0 || guessesPronouns(text)) {
         dropped += 1;
         continue;
       }
@@ -97,6 +98,17 @@ export function parseStory(reply: string, sources: Source[], signals?: Signals):
   return { ok: true, sections, progress, droppedSentences: dropped };
 }
 
+/**
+ * Gendered pronouns the sources never establish. The prompt forbids them; any
+ * sentence that still uses one is dropped rather than shown, the same way an
+ * unsourced sentence is. Unit-tested.
+ */
+const GENDERED_PRONOUN = /\b(he|she|him|her|his|hers)\b/i;
+
+export function guessesPronouns(text: string): boolean {
+  return GENDERED_PRONOUN.test(text);
+}
+
 /** Keeps sentences with text and at least one valid source, up to `max`. */
 function checkSentences(
   raw: RawSentence[] | undefined,
@@ -108,7 +120,7 @@ function checkSentences(
   for (const sentence of Array.isArray(raw) ? raw : []) {
     const text = typeof sentence?.text === 'string' ? sentence.text.trim() : '';
     const refs = resolveSources(sentence?.sources, byNumber);
-    if (text === '' || refs.length === 0) dropped += 1;
+    if (text === '' || refs.length === 0 || guessesPronouns(text)) dropped += 1;
     else kept.push({ text, sources: refs });
   }
   return { kept: kept.slice(0, max), dropped: dropped + Math.max(0, kept.length - max) };
@@ -127,5 +139,6 @@ function resolveSources(cited: unknown, byNumber: Map<number, SourceRef>): Sourc
       refs.push(ref);
     }
   }
-  return refs;
+  // The model lists the most direct sources first; keep only those.
+  return refs.slice(0, MAX_SOURCES_PER_SENTENCE);
 }

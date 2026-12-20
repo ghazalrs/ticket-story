@@ -65,7 +65,7 @@ npm run seed
 
 ## The story
 
-On any ticket, the Ticket Story panel's **Tell the story** button writes a short story of the ticket in five sections: Why it exists, Goal, Decisions, Blockers and risks, and People.
+On any ticket, the Ticket Story panel shows a progress judgment (with blockers, risks and who to ask) and a short story in three sections: Why it exists, Goal and Decisions. Each part has at most two short sentences.
 
 - **What it reads, as you:**
   - the ticket (with its description and due date) and its parent's description;
@@ -73,8 +73,13 @@ On any ticket, the Ticket Story panel's **Tell the story** button writes a short
   - linked and child tickets (children come from Teamwork Graph);
   - the text of linked Confluence pages.
 - **Progress:** above the story, a verdict (On track, At risk, Blocked or Done) with sourced reasons, the open blockers and who to ask. The app works out the dates itself: today's date, days left, how early or late a resolved ticket finished, and which blockers are still open. The model judges from those figures and cites them. A resolved ticket always shows Done.
-- **Every sentence links to its source:** a ticket, a comment or a page. Sentences without a valid source are left out.
-- **Model:** `claude-sonnet-5-5` through Forge LLMs, which takes about 2 to 6 seconds. Each press is billed, at roughly 5 cents.
+- **Every sentence links to its sources:** a ticket, a comment or a page, at most two, the most direct first. Links to the ticket you're on are hidden. A cited comment opens in a window inside the panel. Sentences without a valid source are left out.
+- **Model:** `claude-sonnet-5-5` through Forge LLMs. Writing a story takes about 2 to 6 seconds and costs roughly 5 cents.
+- **Saved and shared:**
+  - One story per ticket is kept in Forge's Key-Value Store for 30 days and shared by everyone who opens the ticket.
+  - It's written the first time the panel opens, and rewritten automatically when the ticket changes (edits, comments, transitions) or on a new day (UTC), so "days left" stays right.
+  - **Rewrite** forces a new one.
+- **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment and page it cites. Someone who can't gets a story written from their own access, and it isn't saved. `forge logs` shows one line per request with the decision, never the story text.
 - **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
 
 ## Installing for judges

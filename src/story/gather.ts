@@ -202,7 +202,7 @@ async function fetchPages(issueKey: string, notes: string[]): Promise<StoryInput
       const pageId = pageIdFromLink(link.globalId, url);
       if (!pageId) {
         notes.push(`No page id for "${title}"; only its title was used.`);
-        return { title, url, text: null };
+        return { title, url, pageId: null, text: null };
       }
       try {
         const response = await api
@@ -210,10 +210,10 @@ async function fetchPages(issueKey: string, notes: string[]): Promise<StoryInput
           .requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=storage`, { headers: { Accept: 'application/json' } });
         if (!response.ok) throw new Error(`Confluence returned ${response.status}`);
         const page = (await response.json()) as { body?: { storage?: { value?: string } } };
-        return { title, url, text: storageToText(page.body?.storage?.value ?? '') };
+        return { title, url, pageId, text: storageToText(page.body?.storage?.value ?? '') };
       } catch (error) {
         notes.push(`"${title}" couldn't be read (${message(error)}); only its title was used.`);
-        return { title, url, text: null };
+        return { title, url, pageId, text: null };
       }
     }),
   );

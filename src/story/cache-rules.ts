@@ -1,0 +1,112 @@
+// The rules for the shared story cache, kept free of Forge imports so they can
+// be unit-tested. The resolver (story/service.ts) does the I/O; this file only
+// decides.
+//
+// One story is cached per ticket and shared by everyone who opens it. Because
+// each story was written from what its author could read, a cached story is
+// only shown to a viewer after checking, as that viewer, that they can open
+// every ticket, comment and page it cites (see story/access.ts).
+
+import type { Story } from './types';
+
+/** How long a cached story is kept, in days (Forge KVS TTL). */
+export const CACHE_TTL_DAYS = 30;
+
+/** What is stored per ticket. */
+export interface CachedStory {
+  story: Story;
+  /** The ticket's `updated` timestamp when the story was written. */
+  ticketUpdated: string;
+}
+
+/**
+ * Bump when the stored shape changes, so stories saved by an older version are
+ * ignored (and expire through the TTL) instead of being read with missing fields.
+ * v2: comment sources carry the comment text.
+ * v3: three sections (blockers and people moved into the progress judgment), shorter caps.
+ */
+export const CACHE_VERSION = 3;
+
+/** The KVS key for a ticket's story. The issue id survives a move to another project; the key doesn't. */
+export function cacheKey(issueId: string): string {
+  return `story:v${CACHE_VERSION}:${issueId}`;
+}
+
+/** YYYY-MM-DD (UTC) of a timestamp or Date. */
+function utcDay(value: string | Date): string {
+  return (typeof value === 'string' ? new Date(value) : value).toISOString().slice(0, 10);
+}
+
+/**
+ * A cached story is stale when the ticket changed since it was written (edits,
+ * comments, transitions and link changes all bump `updated`), or when it was
+ * written on an earlier UTC day (the progress judgment's "days left" would be
+ * wrong). Unit-tested.
+ */
+export function isStale(cached: CachedStory, currentUpdated: string, now: Date): boolean {
+  if (cached.ticketUpdated !== currentUpdated) return true;
+  const written = Date.parse(cached.story.generatedAt);
+  if (Number.isNaN(written)) return true;
+  return utcDay(cached.story.generatedAt) !== utcDay(now);
+}
+
+/** Everything a viewer must be able to open before they may see a cached story. */
+export interface RefsToCheck {
+  ticketKeys: string[];
+  commentIds: string[];
+  pageIds: string[];
+}
+
+/**
+ * Collects the cited tickets, comments and pages (deduped), plus the open
+ * blockers the panel lists. Pages without an id only contributed their title,
+ * which is shown on the ticket itself, so they need no check. Unit-tested.
+ */
+export function refsToCheck(story: Story): RefsToCheck {
+  const tickets = new Set<string>();
+  const comments = new Set<string>();
+  const pages = new Set<string>();
+
+  const sentences = [
+    ...story.sections.flatMap((section) => section.sentences),
+    ...(story.progress ? [...story.progress.reasons, ...story.progress.whoToAsk] : []),
+  ];
+  for (const ref of sentences.flatMap((sentence) => sentence.sources)) {
+    if (ref.kind === 'ticket') tickets.add(ref.key);
+    else if (ref.kind === 'comment') {
+      tickets.add(ref.key);
+      comments.add(ref.commentId);
+    } else if (ref.pageId) pages.add(ref.pageId);
+  }
+  for (const blocker of story.openBlockers) tickets.add(blocker.key);
+
+  return { ticketKeys: [...tickets], commentIds: [...comments], pageIds: [...pages] };
+}
+
+/**
+ * What to do when the panel asks for a story:
+ *   - show:              the cached story is fresh, the viewer passed the access check, and no refresh was asked for
+ *   - generate-and-save: write a new story and share it
+ *   - generate-only:     write a story for this viewer but don't save it, because they can't open everything the
+ *                        cached story cites; their story may be narrower and must not replace the shared one
+ * `accessOk` is null when there is no cached story to check. Unit-tested.
+ */
+export type CacheDecision = 'show' | 'generate-and-save' | 'generate-only';
+
+export function decide(input: { hasCached: boolean; stale: boolean; refresh: boolean; accessOk: boolean | null }): CacheDecision {
+  if (!input.hasCached) return 'generate-and-save';
+  if (input.accessOk !== true) return 'generate-only';
+  if (input.stale || input.refresh) return 'generate-and-save';
+  return 'show';
+}
+
+/** "just now", "12 minutes ago", "3 hours ago", "2 days ago". Unit-tested. */
+export function writtenAgo(iso: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000);
+  if (Number.isNaN(minutes) || minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}
