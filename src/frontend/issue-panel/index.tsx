@@ -129,21 +129,23 @@ const CHIP_ICON = { ticket: 'issue', comment: 'comment', page: 'page' } as const
 
 /**
  * One source as a small bordered chip with an icon and a short label ("Maya, Dec 18", a page title, "WHD-2").
- * All three kinds look the same:
- *   - tickets and pages open in a new tab through `router.open` (UI Kit's Link and LinkButton can't show an icon);
- *   - comments open in a window inside the panel, because a comment link would open this same ticket, where
- *     Jira scrolls to the comment and then our panel loads and pushes it out of view.
+ * Every kind looks the same:
+ *   - a ticket or page opens in this tab (`router.navigate`); Back returns to the ticket. A new tab isn't
+ *     possible here: opening one from code (`router.open`) is blocked as a pop-up, because the click reaches
+ *     our code through Forge's bridge and the browser no longer counts it as the user's click. And a real
+ *     link can't look like the chip (UI Kit's Link can't be grey, and LinkButton is button-sized).
+ *   - a comment opens in a window inside the panel, because a comment link would open this same ticket,
+ *     where Jira scrolls to the comment and then our panel loads and pushes it out of view.
  */
 const SourceChip = ({ source }: { source: SourceRef }) => {
   const { siteUrl, openComment } = useContext(SourcesContext);
   const open = () => {
     if (source.kind === 'comment') openComment(source);
-    // router.open can be refused (for example by a pop-up blocker); there's nothing useful to show then.
-    else router.open(sourceUrl(source, siteUrl)).catch(() => undefined);
+    // Navigation can be refused (for example if the user cancels); there's nothing useful to show then.
+    else router.navigate(sourceUrl(source, siteUrl)).catch(() => undefined);
   };
   // Pressable is UI Kit's primitive for custom buttons. Unlike Button (fixed 14px text, 24px tall),
-  // it lets the chip use small text and a small icon, so it's about 22px tall and sits lighter
-  // under a sentence. It still takes a click handler, so comments can open the panel's window.
+  // it lets the chip use small text and a small icon, so it's about 22px tall and sits lighter under a sentence.
   return (
     <Pressable
       onClick={open}
@@ -233,7 +235,11 @@ const VERDICT_STYLE: Record<
   Verdict,
   {
     lozenge: LozengeProps['appearance'];
-    background: 'color.background.success.subtler' | 'color.background.warning.subtler' | 'color.background.danger.subtler' | 'color.background.neutral';
+    background:
+      | 'color.background.success.subtler'
+      | 'color.background.warning.subtler'
+      | 'color.background.danger.subtler'
+      | 'color.background.neutral';
     text: 'color.text.success' | 'color.text.warning' | 'color.text.danger' | 'color.text.subtle';
   }
 > = {
@@ -359,7 +365,9 @@ const StoryTab = ({ story }: { story: Story }) => (
           <Text color="color.text.subtlest">{NOTHING_SAID}</Text>
         ) : (
           // Sentences that cite the same sources are shown as one paragraph with the links once.
-          groupBySources(section.sentences).map((sentence, index) => <SourcedSentence key={index} sentence={sentence} />)
+          groupBySources(section.sentences).map((sentence, index) => (
+            <SourcedSentence key={index} sentence={sentence} />
+          ))
         )}
       </Stack>
     ))}
@@ -463,6 +471,7 @@ const StoryView = ({
   cacheNotes: string[];
   onRewrite: () => void;
 }) => {
+  // The comment shown in the window, or null when the window is closed.
   // The comment shown in the window, or null when the window is closed.
   const [openComment, setOpenComment] = useState<CommentRef | null>(null);
   // Kept here rather than in the Ask tab, so the answer survives switching tabs.
