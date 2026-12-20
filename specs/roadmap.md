@@ -19,7 +19,8 @@ Each phase is specced with `/feature-spec` before it is built. See `mission.md` 
 
 ## Phase 3: Questions and newcomers 
 
-- [ ] "Ask this ticket": a Rovo agent answers questions with source links (fallback: chat in the panel)
+- [x] "Ask this ticket": a Rovo agent answers questions with source links (fallback: chat in the panel)
+  - Note: the panel box is tested; the Rovo agent is built but untested because Rovo chat isn't available on the site.
 - [ ] "Read this first": the pages and concepts to read before the ticket makes sense
 - [ ] UI polish: loading, empty and error states
   - Note: the panel loads after the page and grows, which pushes Jira's comments down; a comment link scrolls to the right comment, then the view jumps. Fixed in the caching branch: cited comments now open in a window inside the panel instead of a new tab.

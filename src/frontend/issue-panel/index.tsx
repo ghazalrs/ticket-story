@@ -17,6 +17,7 @@ import ForgeReconciler, {
   Stack,
   Strong,
   Text,
+  Textfield,
   useProductContext,
   type LozengeProps,
 } from '@forge/react';
@@ -24,6 +25,8 @@ import { invoke } from '@forge/bridge';
 import type { Section } from '../../types';
 import type { Progress, SourceRef, Story, StoryResult, StorySentence, TicketLink, Verdict } from '../../story/types';
 import { writtenAgo } from '../../story/cache-rules';
+import { MAX_QUESTION_CHARS, NO_ANSWER } from '../../ask/answer';
+import type { Answer } from '../../ask/service';
 import { sourceLabel, sourceUrl } from '../../story/links';
 
 // ---- Small helpers ----
@@ -247,8 +250,67 @@ const StoryView = ({
             Rewrite
           </Button>
         </Inline>
+        {/* Inside the provider, so answer sentences get the same links and comment window. */}
+        <AskBox />
       </Stack>
     </SourcesContext.Provider>
+  );
+};
+
+// ---- Ask this ticket ----
+
+type AskState = { status: 'idle' } | { status: 'asking' } | { status: 'done'; result: Section<Answer> };
+
+/**
+ * A question box under the story. Each question is answered from the same
+ * sources as the story and billed, so nothing is sent until Ask is pressed.
+ * A new question replaces the previous answer; nothing is saved.
+ */
+const AskBox = () => {
+  const [question, setQuestion] = useState('');
+  const [state, setState] = useState<AskState>({ status: 'idle' });
+
+  const ask = () => {
+    setState({ status: 'asking' });
+    invoke<Section<Answer>>('askTicket', { question })
+      .then((response) => setState({ status: 'done', result: response as Section<Answer> }))
+      .catch((error: unknown) =>
+        setState({
+          status: 'done',
+          result: { ok: false, error: error instanceof Error ? error.message : String(error) },
+        }),
+      );
+  };
+
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Ask this ticket</Heading>
+      <Inline space="space.100" alignBlock="center">
+        <Textfield
+          placeholder="For example: why does it retry only 3 times?"
+          value={question}
+          maxLength={MAX_QUESTION_CHARS}
+          onChange={(event) => setQuestion((event.target as HTMLInputElement).value)}
+        />
+        <Button appearance="primary" isDisabled={state.status === 'asking' || question.trim() === ''} onClick={ask}>
+          Ask
+        </Button>
+      </Inline>
+      {state.status === 'asking' ? (
+        <Inline space="space.100" alignBlock="center">
+          <Spinner label="Answering" />
+          <Text color="color.text.subtlest">Answering.</Text>
+        </Inline>
+      ) : null}
+      {state.status === 'done' && !state.result.ok ? <Text color="color.text.danger">{state.result.error}</Text> : null}
+      {state.status === 'done' && state.result.ok ? (
+        state.result.value.sentences.length === 0 ? (
+          <Text color="color.text.subtlest">{NO_ANSWER}</Text>
+        ) : (
+          state.result.value.sentences.map((sentence, index) => <SourcedSentence key={index} sentence={sentence} />)
+        )
+      ) : null}
+    </Stack>
   );
 };
 

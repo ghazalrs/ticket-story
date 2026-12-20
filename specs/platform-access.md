@@ -64,7 +64,7 @@ Spec: `specs/2026-12-19-access-checks.md`.
 
 **What it needed**
 
-- Modules: a `rovo:agent` (`ticket-story-agent`, name "Ticket Story", prompt, two conversation starters) and an `action` (`get-ticket-data`, `actionVerb: GET`, input `issueKey`). Both deployed without errors.
+- Modules: a `rovo:agent` (`ticket-story-agent`, name "Ticket Story", prompt, two conversation starters) and an `action`, `actionVerb: GET`, input `issueKey`. Both deployed without errors. The action was `get-ticket-data` (raw ticket data) until Phase 3 replaced it with `get-ticket-sources` (numbered sources with labels and links; `specs/2026-12-20-ask.md`).
 - The action reuses `fetchTicket` and `mapTicket` as the user, and checks `issueKey` against `^[A-Z][A-Z0-9_]+-\d+$` before calling Jira. Unit-tested.
 
 **What we found on the site**
@@ -78,6 +78,8 @@ Spec: `specs/2026-12-19-access-checks.md`.
 - So the agent couldn't be reached. The likely cause is that the Free Rovo plan doesn't include chat and agents, but neither the module docs nor the site says so.
 
 **Update, Dec 19:** a 14-day Teamwork Collection Standard trial (Jira, Confluence, Loom, Rovo) was started on the site to try the agent. It ends around Jan 2, 2027, then costs $15 per user per month (about $60 a month for 4 users) unless cancelled. Right after it started, the admin Agents page still listed no agents. Retest the agent once Rovo appears in Jira; if Ticket Story is missing, reinstall the app so the agent registers.
+
+**Update, Dec 19 (Phase 3):** still no Rovo button or chat in Jira during the trial, so the agent's answers remain untested. The panel's "Ask this ticket" box is the tested path.
 
 **Decision:** keep the agent and the action in the manifest; they cost nothing while unused. Phase 3's "Ask this ticket" is a question box in the panel using Forge LLMs. If Rovo chat becomes available on the site (for example on a paid plan or trial), the agent can be tested again without code changes.
 
