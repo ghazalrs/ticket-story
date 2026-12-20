@@ -421,7 +421,7 @@ const AskTab = ({ model }: { model: AskModel }) => {
         {/* Compact makes the field 32px tall, the same as the Ask button beside it. */}
         <Textfield
           isCompact
-          placeholder="For example: why does it retry only 3 times?"
+          placeholder="Ask anything about this ticket"
           value={question}
           maxLength={MAX_QUESTION_CHARS}
           onChange={(event) => setQuestion((event.target as HTMLInputElement).value)}
