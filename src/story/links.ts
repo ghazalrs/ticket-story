@@ -12,6 +12,8 @@ export function sourceLabel(ref: SourceRef): string {
       return `${ref.author}, ${shortDate(ref.created)}`;
     case 'page':
       return ref.title;
+    case 'goal':
+      return ref.name;
   }
 }
 
@@ -23,6 +25,7 @@ export function sourceUrl(ref: SourceRef, siteUrl: string): string {
     case 'comment':
       return `${siteUrl}/browse/${ref.key}?focusedCommentId=${encodeURIComponent(ref.commentId)}`;
     case 'page':
+    case 'goal':
       return ref.url;
   }
 }

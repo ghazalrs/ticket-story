@@ -2,6 +2,7 @@
 // The model may only make claims that cite these numbers, and the app checks
 // every number it gets back (see parse.ts). Pure functions only: no Forge imports.
 
+import { adfToText, type AdfNode } from '../jira/adf';
 import { signalsText, type Signals } from './signals';
 import type { SourceRef } from './types';
 
@@ -46,6 +47,26 @@ export interface StoryInput {
   }[];
   /** Linked Confluence pages; text is null when the page couldn't be read. */
   pages: { title: string; url: string; pageId: string | null; text: string | null }[];
+  /**
+   * Atlassian goals from the Teamwork Graph that this ticket or its parent contributes to. Optional so
+   * callers and tests that don't read goals (and stories gathered without a cloud id) can leave it out.
+   */
+  goals?: Goal[];
+}
+
+/** One Atlassian goal, as the Teamwork Graph returns it (see GOALS_QUERY in goals.ts). */
+export interface Goal {
+  /** The goal's ARI, such as "ari:cloud:townsquare:<cloudId>:goal/<uuid>". */
+  id: string;
+  name: string;
+  /** Where the goal opens, on home.atlassian.com. */
+  url: string;
+  /** Plain text; Goals stores it as an ADF document in a JSON string. */
+  description: string;
+  /** The ticket the goal was found on: this ticket's ARI, or its parent's. */
+  workItemAri: string;
+  /** Wording for the prompt, from this ticket's side: "this ticket" or "its parent WHD-2". */
+  via: string;
 }
 
 /** One numbered source: what the panel links to, and the text the model reads. */
@@ -65,8 +86,8 @@ function day(iso: string): string {
 
 /**
  * Builds the numbered sources in a fixed order: the ticket, the progress
- * signals (when given), related tickets, linked pages, then comments oldest
- * first. Unit-tested.
+ * signals (when given), goals, related tickets, linked pages, then comments
+ * oldest first. Unit-tested.
  */
 export function buildSources(input: StoryInput, signals?: Signals): Source[] {
   const { issue } = input;
@@ -89,6 +110,17 @@ export function buildSources(input: StoryInput, signals?: Signals): Source[] {
       ref: { kind: 'ticket', key: issue.key },
       heading: `Progress signals for ${issue.key}, computed by the app`,
       body: signalsText(signals),
+    });
+  }
+
+  // Goals come early: they are the strongest source for the story's "Goal" section.
+  for (const goal of input.goals ?? []) {
+    items.push({
+      ref: { kind: 'goal', id: goal.id, name: goal.name, url: goal.url, workItemAri: goal.workItemAri },
+      heading: `Atlassian goal "${goal.name}"`,
+      body:
+        `Linked in Atlassian Goals to ${goal.via}: ${issue.key} contributes to the goal "${goal.name}".` +
+        (goal.description ? `\nGoal description:\n${truncate(goal.description)}` : ''),
     });
   }
 
@@ -144,6 +176,49 @@ export function pageIdFromLink(globalId: string | undefined, url: string | undef
   if (fromGlobal) return fromGlobal[1];
   const fromUrl = url?.match(/\/pages\/(\d+)(?:\/|$)/) ?? url?.match(/[?&]pageId=(\d+)/);
   return fromUrl ? fromUrl[1] : null;
+}
+
+/** The raw answer to GOALS_QUERY (goals.ts); every field may be missing. */
+export interface GoalsResponse {
+  data?: {
+    goals?: {
+      edges?: Array<{
+        node?: { __typename?: string; id?: string; name?: string | null; url?: string | null; description?: string | null } | null;
+      } | null> | null;
+    } | null;
+  } | null;
+  errors?: Array<{ message?: string }> | null;
+}
+
+/**
+ * Reads the goals out of a GOALS_QUERY answer. Nodes that aren't goals, or have
+ * no id, name or URL, are skipped (a goal with no name can't be cited by name,
+ * and one with no URL can't be opened). Throws on GraphQL errors, so the caller
+ * can note that goals couldn't be read. Unit-tested.
+ */
+export function parseGoals(body: GoalsResponse, workItemAri: string, via: string): Goal[] {
+  if (body.errors?.length) throw new Error(body.errors.map((error) => error.message).join('; '));
+  const goals: Goal[] = [];
+  for (const edge of body.data?.goals?.edges ?? []) {
+    const node = edge?.node;
+    if (!node || node.__typename !== 'AtlassianGoal' || !node.id || !node.name || !node.url) continue;
+    goals.push({ id: node.id, name: node.name, url: node.url, description: goalDescription(node.description), workItemAri, via });
+  }
+  return goals;
+}
+
+/**
+ * A goal's description is an ADF document stored as a JSON string. Returns its
+ * plain text; text that isn't ADF JSON is kept as it is. Unit-tested via parseGoals.
+ */
+function goalDescription(raw: string | null | undefined): string {
+  if (!raw) return '';
+  try {
+    const doc = JSON.parse(raw) as AdfNode;
+    return doc && typeof doc === 'object' && doc.type === 'doc' ? adfToText(doc) : raw;
+  } catch {
+    return raw;
+  }
 }
 
 /** The numeric Jira issue id at the end of a Teamwork Graph ARI, or null. */

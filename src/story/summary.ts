@@ -62,6 +62,7 @@ export function initials(name: string): string {
 export function sourceId(ref: SourceRef): string {
   if (ref.kind === 'ticket') return `ticket:${ref.key}`;
   if (ref.kind === 'comment') return `comment:${ref.key}:${ref.commentId}`;
+  if (ref.kind === 'goal') return `goal:${ref.id}`;
   return `page:${ref.pageId ?? ref.url}`;
 }
 

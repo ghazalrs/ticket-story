@@ -5,7 +5,7 @@ import { SECTION_TITLES, type Story } from './types';
 const NOW = new Date('2026-12-19T15:00:00.000Z');
 const UPDATED = '2026-12-19T10:00:00.000+0000';
 
-/** A small story citing a ticket, a comment, two pages (one without an id) and an open blocker. */
+/** A small story citing a ticket, a comment, two pages (one without an id), a goal and an open blocker. */
 const story: Story = {
   progress: {
     verdict: 'At risk',
@@ -21,6 +21,10 @@ const story: Story = {
       title === 'Goal'
         ? [
             { text: 'Deliver 99.9%.', sources: [{ kind: 'ticket', key: 'WHD-2' }, { kind: 'ticket', key: 'WHD-1' }] },
+            {
+              text: 'It serves the Q1 goal.',
+              sources: [{ kind: 'goal', id: 'ari:goal/1', name: 'Q1 goal', url: 'https://home/goal', workItemAri: 'ari:issue/10001' }],
+            },
             { text: 'Design.', sources: [{ kind: 'page', title: 'Design', url: 'u2', pageId: '7' }, { kind: 'page', title: 'Old', url: 'u3', pageId: null }] },
           ]
         : [],
@@ -36,7 +40,7 @@ const story: Story = {
 const cached: CachedStory = { story, ticketUpdated: UPDATED };
 
 describe('cacheKey', () => {
-  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v5:10000'));
+  it('uses the cache version and the issue id', () => expect(cacheKey('10000')).toBe('story:v6:10000'));
 });
 
 describe('isStale', () => {
@@ -55,12 +59,14 @@ describe('isStale', () => {
 });
 
 describe('refsToCheck', () => {
-  it('collects cited tickets, comments and pages, deduped, plus open blockers', () => {
+  it('collects cited tickets, comments, pages and goals, deduped, plus open blockers', () => {
     const refs = refsToCheck(story);
     expect(refs.ticketKeys.sort()).toEqual(['WHD-1', 'WHD-2', 'WHD-8']);
     expect(refs.commentIds).toEqual(['101']);
     // Page 7 is cited twice; the page without an id needs no check.
     expect(refs.pageIds).toEqual(['7']);
+    // A goal is checked through the ticket it was found on.
+    expect(refs.goals).toEqual([{ id: 'ari:goal/1', workItemAri: 'ari:issue/10001' }]);
   });
 });
 

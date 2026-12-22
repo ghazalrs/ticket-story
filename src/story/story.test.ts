@@ -9,6 +9,7 @@ import {
   MAX_COMMENTS,
   MAX_PAGE_CHARS,
   pageIdFromLink,
+  parseGoals,
   storageToText,
   type StoryInput,
 } from './sources';
@@ -98,6 +99,74 @@ describe('buildSources', () => {
     const comments = many.filter((source) => source.ref.kind === 'comment');
     expect(comments).toHaveLength(MAX_COMMENTS);
     expect(comments[0].body).toBe('c5');
+  });
+});
+
+describe('goals', () => {
+  const goal = {
+    id: 'ari:cloud:townsquare:c:goal/1',
+    name: '99.9% reliable webhook delivery by Q1',
+    url: 'https://home.atlassian.com/goal/YKVUQJYE-1',
+    description: 'Customers must receive 99.9% of events.',
+    workItemAri: 'ari:cloud:jira:c:issue/10001',
+    via: 'its parent WHD-2',
+  };
+  const withGoal = buildSources({ ...input, goals: [goal] });
+
+  it('puts goals after the ticket and before related tickets', () => {
+    expect(withGoal.map((source) => source.ref.kind)).toEqual(['ticket', 'goal', 'ticket', 'page', 'comment', 'comment']);
+    expect(withGoal[1].ref).toEqual({
+      kind: 'goal',
+      id: goal.id,
+      name: goal.name,
+      url: goal.url,
+      workItemAri: goal.workItemAri,
+    });
+    expect(withGoal[1].heading).toBe('Atlassian goal "99.9% reliable webhook delivery by Q1"');
+    expect(withGoal[1].body).toContain('Linked in Atlassian Goals to its parent WHD-2');
+    expect(withGoal[1].body).toContain('Customers must receive 99.9% of events.');
+  });
+
+  it('labels a goal by name and links to its own URL', () => {
+    expect(sourceLabel(withGoal[1].ref)).toBe(goal.name);
+    expect(sourceUrl(withGoal[1].ref, 'https://site')).toBe(goal.url);
+  });
+
+  it('reads goals from the graph, with the ADF description as plain text', () => {
+    const description = JSON.stringify({
+      version: 1,
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Deliver 99.9% within 1 hour.' }] }],
+    });
+    const goals = parseGoals(
+      {
+        data: {
+          goals: {
+            edges: [
+              { node: { __typename: 'AtlassianGoal', id: 'g1', name: 'Q1 goal', url: 'https://home/g1', description } },
+              { node: { __typename: 'AtlassianGoal', id: 'g2', name: 'Plain', url: 'https://home/g2', description: 'not json' } },
+              // Skipped: no name, no URL, or not a goal.
+              { node: { __typename: 'AtlassianGoal', id: 'g3', name: null, url: 'https://home/g3' } },
+              { node: { __typename: 'AtlassianGoal', id: 'g4', name: 'No link', url: null } },
+              { node: { __typename: 'JiraWorkItem', id: 'i1' } },
+              null,
+            ],
+          },
+        },
+      },
+      'ari:issue/1',
+      'this ticket',
+    );
+    expect(goals).toEqual([
+      { id: 'g1', name: 'Q1 goal', url: 'https://home/g1', description: 'Deliver 99.9% within 1 hour.', workItemAri: 'ari:issue/1', via: 'this ticket' },
+      { id: 'g2', name: 'Plain', url: 'https://home/g2', description: 'not json', workItemAri: 'ari:issue/1', via: 'this ticket' },
+    ]);
+  });
+
+  it('returns no goals for an empty answer, and throws on graph errors', () => {
+    expect(parseGoals({ data: { goals: { edges: [] } } }, 'a', 'this ticket')).toEqual([]);
+    expect(parseGoals({}, 'a', 'this ticket')).toEqual([]);
+    expect(() => parseGoals({ errors: [{ message: 'Unknown field' }] }, 'a', 'this ticket')).toThrow('Unknown field');
   });
 });
 

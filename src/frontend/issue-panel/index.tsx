@@ -125,12 +125,12 @@ interface Sources {
 const SourcesContext = createContext<Sources>({ siteUrl: '', currentKey: '', openComment: () => undefined });
 
 /** The icon on each kind of chip. */
-const CHIP_ICON = { ticket: 'issue', comment: 'comment', page: 'page' } as const;
+const CHIP_ICON = { ticket: 'issue', comment: 'comment', page: 'page', goal: 'goal' } as const;
 
 /**
  * One source as a small bordered chip with an icon and a short label ("Maya, Dec 18", a page title, "WHD-2").
  * Every kind looks the same:
- *   - a ticket or page opens in this tab (`router.navigate`); Back returns to the ticket. A new tab isn't
+ *   - a ticket, page or goal opens in this tab (`router.navigate`); Back returns to the ticket. A new tab isn't
  *     possible here: opening one from code (`router.open`) is blocked as a pop-up, because the click reaches
  *     our code through Forge's bridge and the browser no longer counts it as the user's click. And a real
  *     link can't look like the chip (UI Kit's Link can't be grey, and LinkButton is button-sized).

@@ -6,15 +6,23 @@
  *   - ticket:  a Jira ticket (this one or a related one)
  *   - comment: one comment on this ticket
  *   - page:    a linked Confluence page
+ *   - goal:    an Atlassian goal the ticket or its parent contributes to (from the Teamwork Graph)
  * Resolvers don't know the site URL, so tickets and comments carry only their
- * key and id; the panel builds the URL with its own siteUrl.
+ * key and id; the panel builds the URL with its own siteUrl. Goals carry their
+ * full URL, because they live on home.atlassian.com, not on the Jira site.
  */
 export type SourceRef =
   | { kind: 'ticket'; key: string }
   /** text is the comment itself (cut to MAX_COMMENT_TEXT), shown in the panel instead of opening the ticket. */
   | { kind: 'comment'; key: string; commentId: string; author: string; created: string; text: string }
   /** pageId is null when the link had no usable id (then only the title, visible on the ticket, was used). */
-  | { kind: 'page'; title: string; url: string; pageId: string | null };
+  | { kind: 'page'; title: string; url: string; pageId: string | null }
+  /**
+   * id is the goal's ARI. workItemAri is the ticket the graph linked it from (this ticket or its parent):
+   * before a cached story is shown, the access check asks the graph, as the viewer, for that ticket's
+   * goals again, and the goal must still be among them (see access.ts).
+   */
+  | { kind: 'goal'; id: string; name: string; url: string; workItemAri: string };
 
 /** One sentence of the story and the sources it was checked against. */
 export interface StorySentence {

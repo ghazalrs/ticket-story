@@ -8,14 +8,17 @@
 //   3. Jira:  remote links, to find linked Confluence pages        read:jira-work
 //   4. Graph: the ticket's children (an epic's work items)         read:graph:issue:jira
 //      then one Jira search for their summaries and statuses       read:jira-work
-//   5. Confluence: each linked page's body                         read:page:confluence
+//   5. Graph: the Atlassian goals of the ticket and its parent     read:graph:issue:jira,
+//                                                                  read:graph:goal:atlassian
+//   6. Confluence: each linked page's body                         read:page:confluence
 // A failed part is left out and noted; only a failed issue fetch is fatal.
 
 import api, { route } from '@forge/api';
 import { adfToText, type AdfNode } from '../jira/adf';
 import { CONFLUENCE_APP_TYPE, mapLink, type JiraIssueLink } from '../jira/map';
 import { jiraIssueAri } from '../probes/teamwork-graph';
-import { issueIdFromAri, MAX_COMMENTS, pageIdFromLink, storageToText, type StoryInput } from './sources';
+import { fetchGoals } from './goals';
+import { issueIdFromAri, MAX_COMMENTS, pageIdFromLink, storageToText, type Goal, type StoryInput } from './sources';
 
 /** A Jira status with its category; category key "done" means resolved, whatever the name. */
 interface JiraStatus {
@@ -24,6 +27,8 @@ interface JiraStatus {
 }
 
 interface IssueRef {
+  /** The numeric issue id; Jira includes it on the parent, which the goals lookup needs. */
+  id?: string;
   key: string;
   fields?: { summary?: string; status?: JiraStatus; issuetype?: { name?: string } };
 }
@@ -85,7 +90,7 @@ export async function gatherStoryInput(issueKey: string, cloudId: string | null)
     return { ok: false, error: `Couldn't load ${issueKey}: ${message(error)}` };
   }
 
-  const [comments, pages, children, parentDescription] = await Promise.all([
+  const [comments, pages, children, parentDescription, goals] = await Promise.all([
     fetchComments(issueKey).catch((error) => {
       notes.push(`Comments couldn't be read (${message(error)}).`);
       return [];
@@ -106,6 +111,7 @@ export async function gatherStoryInput(issueKey: string, cloudId: string | null)
           return '';
         })
       : Promise.resolve(''),
+    cloudId ? gatherGoals(cloudId, issue, notes) : Promise.resolve([]),
   ]);
 
   const fields = issue.fields;
@@ -163,8 +169,33 @@ export async function gatherStoryInput(issueKey: string, cloudId: string | null)
       comments,
       related,
       pages,
+      goals,
     },
   };
+}
+
+/**
+ * The Atlassian goals of this ticket and of its parent (a story's goal is
+ * usually linked on its epic), deduped by goal id. Each lookup that fails is
+ * noted and left out, so a graph error never blocks the story.
+ */
+async function gatherGoals(cloudId: string, issue: StoryIssue, notes: string[]): Promise<Goal[]> {
+  const lookups: { ari: string; via: string }[] = [{ ari: jiraIssueAri(cloudId, issue.id), via: 'this ticket' }];
+  const parent = issue.fields.parent;
+  if (parent?.id) lookups.push({ ari: jiraIssueAri(cloudId, parent.id), via: `its parent ${parent.key}` });
+
+  const results = await Promise.all(
+    lookups.map(({ ari, via }) =>
+      fetchGoals(ari, via).catch((error) => {
+        notes.push(`Goals linked to ${via} couldn't be read (${message(error)}).`);
+        return [];
+      }),
+    ),
+  );
+  // The ticket's own link wins over the parent's when both name the same goal.
+  const byId = new Map<string, Goal>();
+  for (const goal of results.flat()) if (!byId.has(goal.id)) byId.set(goal.id, goal);
+  return [...byId.values()];
 }
 
 /** One ticket's description as plain text. */

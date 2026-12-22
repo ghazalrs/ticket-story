@@ -1,14 +1,15 @@
 // Checks, as the viewer, that they can open everything a cached story cites.
 // A story is written from what its *author* could read; before it's shown to
-// anyone else, this makes sure it can't reveal a ticket, comment or page the
-// viewer isn't allowed to see. Every call uses asUser(), so Jira and
-// Confluence apply the viewer's own permissions.
+// anyone else, this makes sure it can't reveal a ticket, comment, page or goal
+// the viewer isn't allowed to see. Every call uses asUser(), so Jira,
+// Confluence and the Teamwork Graph apply the viewer's own permissions.
 
 import api, { route } from '@forge/api';
 import type { RefsToCheck } from './cache-rules';
+import { fetchGoals } from './goals';
 
 /** One failed check, for the logs: which kind of ref, and why (an HTTP status or a short reason). */
-export type AccessFailure = { kind: 'tickets' | 'comments' | 'page'; detail: string };
+export type AccessFailure = { kind: 'tickets' | 'comments' | 'page' | 'goals'; detail: string };
 
 /**
  * Checks every ref as the viewer. Returns the failures; an empty list means the
@@ -19,6 +20,7 @@ export async function accessFailures(refs: RefsToCheck): Promise<AccessFailure[]
     guard('tickets', () => canSeeTickets(refs.ticketKeys)),
     guard('comments', () => canSeeComments(refs.commentIds)),
     ...refs.pageIds.map((pageId) => guard('page', () => canSeePage(pageId))),
+    guard('goals', () => canSeeGoals(refs.goals)),
   ]);
   return results.filter((result): result is AccessFailure => result !== null);
 }
@@ -76,4 +78,21 @@ async function canSeePage(pageId: string): Promise<string | null> {
     .asUser()
     .requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: { Accept: 'application/json' } });
   return response.ok ? null : `page ${pageId}: Confluence returned ${response.status}`;
+}
+
+/**
+ * There is no curated query for one goal by id, so this asks the graph, as the
+ * viewer, for the goals of each ticket a cited goal was found on. The graph only
+ * returns goals the viewer can see, and only while the link still exists, so
+ * every cited goal must come back. One request per ticket (at most two: the
+ * ticket and its parent).
+ */
+async function canSeeGoals(goals: RefsToCheck['goals']): Promise<string | null> {
+  if (goals.length === 0) return null;
+  const workItems = [...new Set(goals.map((goal) => goal.workItemAri))];
+  const visible = new Set(
+    (await Promise.all(workItems.map((ari) => fetchGoals(ari, '')))).flat().map((goal) => goal.id),
+  );
+  const missing = goals.filter((goal) => !visible.has(goal.id)).length;
+  return missing === 0 ? null : `${missing} of ${goals.length} goals not visible`;
 }

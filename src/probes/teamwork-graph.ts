@@ -12,6 +12,7 @@
 // Docs: https://developer.atlassian.com/platform/teamwork-graph/curated-queries/
 
 import api, { route } from '@forge/api';
+import { GOALS_QUERY } from '../story/goals';
 
 /**
  * Builds the ARI (Atlassian Resource Identifier) the graph uses for a ticket.
@@ -137,6 +138,8 @@ export type GraphProbeResult =
       httpStatus: number;
       summary: TicketGraphSummary;
       schema: SchemaSummary | { error: string };
+      /** The raw answer to the story's GOALS_QUERY (story/goals.ts), or the error it threw. */
+      goalDetails: unknown;
     }
   | { ok: false; error: string };
 
@@ -145,6 +148,20 @@ async function fetchSchema(): Promise<SchemaSummary | { error: string }> {
   try {
     const response = await api.asUser().requestTeamworkGraph(SCHEMA_QUERY);
     return summarizeSchema((await response.json()) as SchemaResponse);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Runs the story's GOALS_QUERY and returns its JSON as-is, so this page shows
+ * exactly what the story reads. Sent on its own: one unknown field rejects a
+ * whole GraphQL document. A failure is reported, never thrown.
+ */
+async function fetchGoalDetails(ari: string): Promise<unknown> {
+  try {
+    const response = await api.asUser().requestTeamworkGraph(GOALS_QUERY, { ari });
+    return await response.json();
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
@@ -175,6 +192,7 @@ export async function runTeamworkGraphProbe(issueKey: string, cloudId: string): 
       httpStatus: graphResponse.status,
       summary: summarizeTicketGraph(body),
       schema: await fetchSchema(),
+      goalDetails: await fetchGoalDetails(ari),
     };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };

@@ -2,7 +2,7 @@
 
 > Every ticket has a story. Ticket Story tells it, answers your questions, and gets new people up to speed without booking a meeting with the expert.
 
-Ticket Story is an [Atlassian Forge](https://developer.atlassian.com/platform/forge/) app that lives in a Jira ticket. It pulls together the ticket, its links and comments, linked Confluence pages, and the people and goals around it through the Teamwork Graph. Then it:
+Ticket Story is an [Atlassian Forge](https://developer.atlassian.com/platform/forge/) app that lives in a Jira ticket. It pulls together the ticket, its links and comments, linked Confluence pages, and, through the Teamwork Graph, its child work items and the Atlassian goals it and its epic contribute to. Then it:
 
 - **Tells the ticket's story:** why it exists, which goal it supports, what was decided, what blocked it, and who worked on it.
 - **Shows real progress:** on track or at risk, with reasons, blockers and who to ask.
@@ -55,7 +55,7 @@ The demo uses a fictional company, Quillfern: the Jira project **Webhook Deliver
 Before the first run:
 
 1. Invite three teammate accounts to the site (Maya, Tom and Alex; Gmail `+` aliases work) with Jira and Confluence access, and accept each invite.
-2. Create the goal "99.9% reliable webhook delivery by Q1" in Atlassian Goals.
+2. Create the goal "99.9% reliable webhook delivery by Q1" in Atlassian Goals. After seeding, open the goal's **Jira** tab and add the epic `WHD-2` as contributing work. This needs the free **Atlassian Home for Jira Cloud** app on the site (Goals says it "has been disabled" when it's missing), and Goals access for your account.
 3. Copy `.env.example` to `.env` and fill it in. Optional teammate tokens make their comments appear as them.
 
 ```bash
@@ -76,15 +76,16 @@ On any ticket, the Ticket Story panel shows:
   - the ticket (with its description and due date) and its parent's description;
   - up to 50 comments;
   - linked and child tickets (children come from Teamwork Graph);
+  - the Atlassian goals linked to the ticket or its parent, with their descriptions (from Teamwork Graph);
   - the text of linked Confluence pages.
 - **Progress:** above the story, a verdict (On track, At risk, Blocked or Done) with sourced reasons, the open blockers and who to ask. The app works out the dates itself: today's date, days left, how early or late a resolved ticket finished, and which blockers are still open. The model judges from those figures and cites them. A resolved ticket always shows Done.
-- **Every sentence links to its sources:** a ticket, a comment or a page, at most two, the most direct first, shown as small chips with an icon. Tickets and pages open in a new tab; a cited comment opens in a window inside the panel. Links to the ticket you're on are hidden. Sentences without a valid source are left out, and so are "who to ask" people whose name isn't in a source they cite.
+- **Every sentence links to its sources:** a ticket, a comment, a page or a goal, at most two, the most direct first, shown as small chips with an icon. Tickets, pages and goals open in the same tab (Back returns to the ticket); a cited comment opens in a window inside the panel. Links to the ticket you're on are hidden. Sentences without a valid source are left out, and so are "who to ask" people whose name isn't in a source they cite.
 - **Model:** `claude-sonnet-5-5` through Forge LLMs. Writing a story takes about 2 to 6 seconds and costs roughly 5 cents.
 - **Saved and shared:**
   - One story per ticket is kept in Forge's Key-Value Store for 30 days and shared by everyone who opens the ticket.
   - It's written the first time the panel opens, and rewritten automatically when the ticket changes (edits, comments, transitions) or on a new day (UTC), so "days left" stays right.
   - **Rewrite** forces a new one.
-- **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment and page it cites. Someone who can't gets a story written from their own access, and it isn't saved. An out-of-date story is always replaced, because Jira can't tell a deleted comment or page from a hidden one: otherwise one deleted source would stop the story from ever being saved again. `forge logs` shows one line per request with the decision, never the story text.
+- **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment, page and goal it cites (for a goal, the graph must still return it for that viewer). Someone who can't gets a story written from their own access, and it isn't saved. An out-of-date story is always replaced, because Jira can't tell a deleted comment or page from a hidden one: otherwise one deleted source would stop the story from ever being saved again. `forge logs` shows one line per request with the decision, never the story text.
 - **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
 
 ## Ask this ticket

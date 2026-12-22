@@ -5,7 +5,7 @@
 // One story is cached per ticket and shared by everyone who opens it. Because
 // each story was written from what its author could read, a cached story is
 // only shown to a viewer after checking, as that viewer, that they can open
-// every ticket, comment and page it cites (see story/access.ts).
+// every ticket, comment, page and goal it cites (see story/access.ts).
 
 import type { Story } from './types';
 
@@ -26,8 +26,9 @@ export interface CachedStory {
  * v3: three sections (blockers and people moved into the progress judgment), shorter caps.
  * v4: `dates` for the verdict card, and "who to ask" rows carry a `name`.
  * v5: same shape; bumped once so stories citing comments deleted by the demo reseed are rewritten.
+ * v6: sources can be Atlassian goals (kind "goal"), so stories are rewritten to include them.
  */
-export const CACHE_VERSION = 5;
+export const CACHE_VERSION = 6;
 
 /** The KVS key for a ticket's story. The issue id survives a move to another project; the key doesn't. */
 export function cacheKey(issueId: string): string {
@@ -73,10 +74,12 @@ export interface RefsToCheck {
   ticketKeys: string[];
   commentIds: string[];
   pageIds: string[];
+  /** Cited goals, each with the ticket it was found on, so access.ts can ask the graph for that ticket's goals. */
+  goals: { id: string; workItemAri: string }[];
 }
 
 /**
- * Collects the cited tickets, comments and pages (deduped), plus the open
+ * Collects the cited tickets, comments, pages and goals (deduped), plus the open
  * blockers the panel lists. Pages without an id only contributed their title,
  * which is shown on the ticket itself, so they need no check. Unit-tested.
  */
@@ -84,6 +87,7 @@ export function refsToCheck(story: Story): RefsToCheck {
   const tickets = new Set<string>();
   const comments = new Set<string>();
   const pages = new Set<string>();
+  const goals = new Map<string, { id: string; workItemAri: string }>();
 
   const sentences = [
     ...story.sections.flatMap((section) => section.sentences),
@@ -94,11 +98,12 @@ export function refsToCheck(story: Story): RefsToCheck {
     else if (ref.kind === 'comment') {
       tickets.add(ref.key);
       comments.add(ref.commentId);
-    } else if (ref.pageId) pages.add(ref.pageId);
+    } else if (ref.kind === 'goal') goals.set(ref.id, { id: ref.id, workItemAri: ref.workItemAri });
+    else if (ref.pageId) pages.add(ref.pageId);
   }
   for (const blocker of story.openBlockers) tickets.add(blocker.key);
 
-  return { ticketKeys: [...tickets], commentIds: [...comments], pageIds: [...pages] };
+  return { ticketKeys: [...tickets], commentIds: [...comments], pageIds: [...pages], goals: [...goals.values()] };
 }
 
 /**
