@@ -70,7 +70,7 @@ permissions:
     - read:jira-work
     # The story reads the text of linked Confluence pages.
     - read:page:confluence
-    # Teamwork Graph: the object types the probe's query reads.
+    # Teamwork Graph: the ticket and its goals, read by the story (children, goals) and the checks page.
     - read:graph:issue:jira
     - read:graph:goal:atlassian
     # Forge Key-Value Store: the shared cache of generated stories.

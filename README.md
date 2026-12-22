@@ -4,23 +4,14 @@
 
 Ticket Story is an [Atlassian Forge](https://developer.atlassian.com/platform/forge/) app that lives in a Jira ticket. It pulls together the ticket, its links and comments, linked Confluence pages, and, through the Teamwork Graph, its child work items and the Atlassian goals it and its epic contribute to. Then it:
 
-- **Tells the ticket's story:** why it exists, which goal it supports, what was decided, what blocked it, and who worked on it.
-- **Shows real progress:** on track or at risk, with reasons, blockers and who to ask.
+- **Tells the ticket's story:** why it exists, which goal it supports, and what was decided.
+- **Shows real progress:** On track, At risk, Blocked or Done, with sourced reasons, open blockers and who to ask.
 - **Answers questions:** "Ask this ticket" answers questions such as "Why was it done this way?", with a link to the source of every answer.
 
 All data stays inside Atlassian: the app runs on Forge with no outside servers.
 
-Built for [Codegeist 2026](https://codegeist2026.devpost.com/), category **Apps for Software Teams**.
+Built for [Codegeist 2026](https://codegeist2026.devpost.com/), category **Apps for Software Teams**, entered for the **Best apps with Teamwork Graph integration** bonus.
 
-## Status
-
-In development. See [`specs/roadmap.md`](specs/roadmap.md).
-
-## Project docs
-
-- [`specs/mission.md`](specs/mission.md): the problem, the solution, who it's for
-- [`specs/tech-stack.md`](specs/tech-stack.md): the stack, risks and fallbacks
-- [`specs/roadmap.md`](specs/roadmap.md): the four-day plan
 
 ## Development
 
@@ -33,8 +24,9 @@ You need:
 ```bash
 forge login     # once, with an Atlassian API token
 npm install
-forge deploy
-forge install   # choose your dev site and Jira
+forge deploy --non-interactive -e development
+forge install --non-interactive --site <your-site>.atlassian.net --product jira --environment development
+forge install --non-interactive --site <your-site>.atlassian.net --product confluence --environment development
 forge tunnel    # optional: run functions locally while developing
 ```
 
@@ -46,7 +38,9 @@ npm test            # unit tests (Vitest)
 npm run lint        # forge lint
 ```
 
-Then open any Jira ticket on the site and find the **Ticket Story** panel.
+The app is installed in both Jira and Confluence so it can read linked pages. Then open any Jira ticket on the site and find the **Ticket Story** panel. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
+
+**Ticket Story checks** (Jira settings → Apps) is an admin page that runs each platform check as you: it shows what the Teamwork Graph returns for a ticket (goals, with their name, link and description, and related work items) and sends one short test request to Forge LLMs.
 
 ## Demo data
 
@@ -75,10 +69,10 @@ On any ticket, the Ticket Story panel shows:
 - **What it reads, as you:**
   - the ticket (with its description and due date) and its parent's description;
   - up to 50 comments;
-  - linked and child tickets (children come from Teamwork Graph);
-  - the Atlassian goals linked to the ticket or its parent, with their descriptions (from Teamwork Graph);
+  - linked tickets, subtasks and child work items (children come from the Teamwork Graph);
+  - the Atlassian goals the ticket or its parent contributes to, with their descriptions (from the Teamwork Graph). A goal only appears once the work is linked to it in Atlassian Goals;
   - the text of linked Confluence pages.
-- **Progress:** above the story, a verdict (On track, At risk, Blocked or Done) with sourced reasons, the open blockers and who to ask. The app works out the dates itself: today's date, days left, how early or late a resolved ticket finished, and which blockers are still open. The model judges from those figures and cites them. A resolved ticket always shows Done.
+- **The verdict:** the app works out the dates itself: today's date, days left, how early or late a resolved ticket finished, and which blockers are still open. The model chooses the verdict from those figures and cites them. A resolved ticket always shows Done.
 - **Every sentence links to its sources:** a ticket, a comment, a page or a goal, at most two, the most direct first, shown as small chips with an icon. Tickets, pages and goals open in the same tab (Back returns to the ticket); a cited comment opens in a window inside the panel. Links to the ticket you're on are hidden. Sentences without a valid source are left out, and so are "who to ask" people whose name isn't in a source they cite.
 - **Model:** `claude-sonnet-5-5` through Forge LLMs. Writing a story takes about 2 to 6 seconds and costs roughly 5 cents.
 - **Saved and shared:**
@@ -86,7 +80,20 @@ On any ticket, the Ticket Story panel shows:
   - It's written the first time the panel opens, and rewritten automatically when the ticket changes (edits, comments, transitions) or on a new day (UTC), so "days left" stays right.
   - **Rewrite** forces a new one.
 - **Permission check:** before showing a saved story, the app checks, as the viewer, that they can open every ticket, comment, page and goal it cites (for a goal, the graph must still return it for that viewer). Someone who can't gets a story written from their own access, and it isn't saved. An out-of-date story is always replaced, because Jira can't tell a deleted comment or page from a hidden one: otherwise one deleted source would stop the story from ever being saved again. `forge logs` shows one line per request with the decision, never the story text.
-- **Setup:** the app must be installed in **both Jira and Confluence** on the site, so it can read pages. On a ticket where the panel isn't shown yet, add it with the apps button (⊞) next to the ticket title.
+
+## Permissions
+
+The app asks for these scopes, and calls every product API as the person using it:
+
+| Scope | Why |
+| --- | --- |
+| `read:jira-work` | The ticket, its comments, links and remote links |
+| `read:page:confluence` | The text of linked Confluence pages |
+| `read:graph:issue:jira` | Teamwork Graph: the ticket's child work items and goals |
+| `read:graph:goal:atlassian` | Teamwork Graph: the goals themselves |
+| `storage:app` | The shared story cache in Forge's Key-Value Store |
+
+Stories and answers are written with Forge LLMs (`llm` module), so no data leaves Atlassian.
 
 ## Ask this ticket
 
@@ -102,4 +109,39 @@ The panel's **Ask** tab has an **Ask this ticket** box. The question and answer 
 
 ## Installing for judges
 
-The installation link and test instructions will be added here before submission.
+Ticket Story installs on your own test site with an installation link. It needs no outside accounts or keys: stories are written with Forge LLMs, billed to the app's developer.
+
+### 1. Install
+
+1. Open the installation link: **INSTALL_LINK**
+2. Choose your site and **Jira**, and accept the permissions (see [Permissions](#permissions)).
+3. Open the same link again and choose **Confluence** on the same site. Without it, the app can't read linked pages; the story still works, and says so.
+
+### 2. Try it on a ticket
+
+Pick a ticket with some history: a due date, a few comments, a linked ticket or a linked Confluence page, and ideally a parent epic.
+
+1. Open the ticket. The **Ticket Story** panel is under the description. If it isn't shown, add it with the apps button (⊞) next to the ticket title.
+2. The first time, the story takes about 2 to 6 seconds to write. After that it's saved and opens straight away.
+3. Things to try:
+   - **The verdict card:** On track, At risk, Blocked or Done, the dates worked out by the app, and the main reason.
+   - **Progress:** open blockers, and who to ask about what.
+   - **Story:** why the ticket exists, its goal and the decisions. Click a chip to open its source: tickets, pages and goals open in the same tab, and comments open in a window inside the panel.
+   - **Ask:** type a question such as "Why was it done this way?" and click **Ask**. The answer lists its sources. A question the ticket can't answer gets "Couldn't find the answer to your question in this ticket."
+   - **Rewrite:** writes a new story from the ticket as it is now.
+
+### 3. See goals from the Teamwork Graph
+
+The Goal section cites an Atlassian goal when the ticket or its epic is linked to one:
+
+1. In **Atlassian Goals**, open a goal (or create one) and go to its **Jira** tab.
+2. Click **Add Jira work item** and paste the URL of the ticket or its epic. This needs the free **Atlassian Home for Jira Cloud** app, which Atlassian preinstalls on most sites; if Goals says it "has been disabled", install it from the Marketplace.
+3. Back on the ticket, click **Rewrite**. The Goal section now names the goal, with a goal chip that opens it.
+
+To see exactly what the graph returns, open **Jira settings → Apps → Ticket Story checks**, type the ticket key and click **Run Teamwork Graph check**. It lists the ticket's goals (name, link and description) and related work items.
+
+### 4. Optional: the demo project
+
+To try the same project as the demo video (`WHD-1`, "Retry failed webhook deliveries"), clone this repository and follow [Demo data](#demo-data). It needs an Atlassian API token for your site.
+
+**Rovo:** on a site with Rovo chat, pick the **Ticket Story** agent and ask about a ticket, for example "What is WHD-1 about, and why do we retry only 3 times?"
