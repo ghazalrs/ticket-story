@@ -113,9 +113,9 @@ Ticket Story installs on your own test site with an installation link. It needs 
 
 ### 1. Install
 
-1. Open the installation link: **INSTALL_LINK**
-2. Choose your site and **Jira**, and accept the permissions (see [Permissions](#permissions)).
-3. Open the same link again and choose **Confluence** on the same site. Without it, the app can't read linked pages; the story still works, and says so.
+1. Open the **[installation link](https://developer.atlassian.com/console/install/cdca2ec4-614d-4305-83f2-ae882cad4eae?signature=AYABeIIZqYelPCuyhg3Pc4XT68wAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBLGVfiKe%2BFPl5pYgD2An%2BnQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDAdp%2BNc0tlDPRHKV3QIBEIA76PBCNdaUFfTfahwcaifK4%2BY7ZtNBcjQvYxZfKvPHvRZuH%2FW799mv6lH5exzrjER37yDuOnZIa6adPHoAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHTLf5IPpngHz64%2BCDsVVBiAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMe%2BArTHs4nXp7pW4AAgEQgDu94RUbD9MD%2FWm3rht%2Fq969eDa24rhp2MsatQ7%2F5Bh5zZ44pSWE%2F7JxmbTVaCfjcys4K1%2Fo3%2BZlIZWySgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAfxySNZQB7e0ouTspIQWZJ8AAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAy%2FaesQO6qAMyMx39ACARCAOyTRKCKJ5g858NwSd%2BuK60rxcYq0u%2BdQwqAfiXgDGe4FT8foFZkYhq3tyWFplEYULsrosc7yiieVG2XjAgAAAAAMAAAQAAAAAAAAAAAAAAAAAO1n5pfMy%2FIn%2B9tkcRNyRNv%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJb%2FfJjLnS6Z8Dx%2BRyb%2FdMjaBN7vnhSXy2gHDaK7UrMYeZegdCyPlCjtjNfRXshRUGCu7fZm39ZoTz3oWXcHe%2B4aG8%3D&product=jira&product=confluence)**.
+2. Choose your site and accept the permissions (see [Permissions](#permissions)). The link installs the app in both **Jira** and **Confluence**: Confluence lets it read linked pages. If a page can't be read, the story still works and says so.
+3. You need to be an admin of the site to install apps.
 
 ### 2. Try it on a ticket
 
