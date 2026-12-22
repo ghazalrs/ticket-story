@@ -10,6 +10,8 @@ Ticket Story is an [Atlassian Forge](https://developer.atlassian.com/platform/fo
 
 All data stays inside Atlassian: the app runs on Forge with no outside servers.
 
+**Demo video:** [watch on YouTube](https://youtu.be/YBZ_IZHe7VI) (3.5 minutes).
+
 Built for [Codegeist 2026](https://codegeist2026.devpost.com/), category **Apps for Software Teams**, entered for the **Best apps with Teamwork Graph integration** bonus.
 
 
@@ -134,8 +136,8 @@ Pick a ticket with some history: a due date, a few comments, a linked ticket or 
 
 The Goal section cites an Atlassian goal when the ticket or its epic is linked to one:
 
-1. In **Atlassian Goals**, open a goal (or create one) and go to its **Jira** tab.
-2. Click **Add Jira work item** and paste the URL of the ticket or its epic. This needs the free **Atlassian Home for Jira Cloud** app, which Atlassian preinstalls on most sites; if Goals says it "has been disabled", install it from the Marketplace.
+1. In **Atlassian Goals**, open a goal (or create one) and go to its **Jira** tab. If Goals asks you to request access, give your account a Goals role in **admin.atlassian.com → Directory → Users → your user → Apps**.
+2. Click **Add Jira work item** and paste the URL of the ticket or its epic. This needs the free **Atlassian Home for Jira Cloud** app: if Goals says it "has been disabled", install it from the Atlassian Marketplace.
 3. Back on the ticket, click **Rewrite**. The Goal section now names the goal, with a goal chip that opens it.
 
 To see exactly what the graph returns, open **Jira settings → Apps → Ticket Story checks**, type the ticket key and click **Run Teamwork Graph check**. It lists the ticket's goals (name, link and description) and related work items.
